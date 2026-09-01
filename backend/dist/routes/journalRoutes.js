@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { getAllJournals, getJournalById, createJournal, updateJournal, reviewJournal, addJournalComment, } from '../controllers/journalController.js';
+import { authenticate, authorize } from '../middleware/auth.js';
+import { upload } from '../middleware/upload.js';
+import { Role } from '@prisma/client';
+const router = Router();
+router.use(authenticate);
+router.get('/', getAllJournals);
+router.get('/:id', getJournalById);
+router.post('/', upload.array('attachments', 5), createJournal);
+router.put('/:id', upload.array('attachments', 5), updateJournal);
+router.patch('/:id/review', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL, Role.TEACHER, Role.COMPANY_SUPERVISOR]), reviewJournal);
+router.post('/:id/comments', addJournalComment);
+export default router;

@@ -1,0 +1,118 @@
+'use client';
+
+import React from 'react';
+import { usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/authContext';
+import {
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  Building2,
+  Calendar,
+  Layers,
+  FileCheck2,
+  CalendarCheck,
+  BookOpen,
+  ClipboardList,
+  Award,
+  FileText,
+  ShieldCheck,
+  UserCheck,
+  CreditCard,
+  UserCog,
+  Settings,
+} from 'lucide-react';
+
+export const Sidebar: React.FC = () => {
+  const pathname = usePathname();
+  const { user } = useAuth();
+  const role = user?.role;
+
+  let navItems: { label: string; href: string; icon: React.ReactNode }[] = [];
+
+  if (role === 'SUPER_ADMIN' || role === 'ADMIN_PKL') {
+    navItems = [
+      { label: 'Dashboard Admin', href: '/admin/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Data Siswa', href: '/admin/siswa', icon: <Users className="w-4 h-4" /> },
+      { label: 'Guru Pembimbing', href: '/admin/guru', icon: <GraduationCap className="w-4 h-4" /> },
+      { label: 'Perusahaan (DUDI)', href: '/admin/perusahaan', icon: <Building2 className="w-4 h-4" /> },
+      { label: 'Periode PKL', href: '/admin/periode', icon: <Calendar className="w-4 h-4" /> },
+      { label: 'Penempatan Siswa', href: '/admin/penempatan', icon: <Layers className="w-4 h-4" /> },
+      { label: 'Rekap & Laporan', href: '/admin/laporan', icon: <FileText className="w-4 h-4" /> },
+      { label: 'Manajemen Akun User', href: '/admin/users', icon: <UserCog className="w-4 h-4" /> },
+    ];
+  } else if (role === 'STUDENT') {
+    navItems = [
+      { label: 'Dashboard Siswa', href: '/siswa/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Absensi Web PKL', href: '/siswa/absensi', icon: <CalendarCheck className="w-4 h-4" /> },
+      { label: 'Jurnal Harian & Foto', href: '/siswa/jurnal', icon: <BookOpen className="w-4 h-4" /> },
+      { label: 'Kartu Peserta PKL', href: '/siswa/kartu-peserta', icon: <CreditCard className="w-4 h-4" /> },
+    ];
+  } else if (role === 'TEACHER') {
+    navItems = [
+      { label: 'Dashboard Guru', href: '/guru/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Review Jurnal Siswa', href: '/guru/review-jurnal', icon: <FileCheck2 className="w-4 h-4" /> },
+      { label: 'Catatan Monitoring', href: '/guru/monitoring', icon: <ClipboardList className="w-4 h-4" /> },
+      { label: 'Penilaian Sekolah', href: '/guru/penilaian', icon: <Award className="w-4 h-4" /> },
+    ];
+  } else if (role === 'COMPANY_SUPERVISOR') {
+    navItems = [
+      { label: 'Dashboard Industri', href: '/industri/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Validasi & Penilaian', href: '/industri/penilaian', icon: <Award className="w-4 h-4" /> },
+    ];
+  }
+
+  return (
+    <aside className="w-64 bg-slate-900 text-slate-300 min-h-[calc(100vh-4rem)] flex flex-col justify-between p-4 border-r border-slate-800">
+      <div>
+        <div className="px-3 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          Menu Navigasi
+        </div>
+        <nav className="mt-2 space-y-1">
+          {navItems.map((item) => {
+            const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/50 font-bold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <span className={isActive ? 'text-white' : 'text-slate-400'}>{item.icon}</span>
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
+
+          <div className="pt-3 mt-3 border-t border-slate-800/80">
+            <a
+              href="/profil"
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                pathname === '/profil'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/50 font-bold'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+              <span>Pengaturan Profil</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <div className="pt-4 mt-auto border-t border-slate-800">
+        <div className="bg-slate-800/60 rounded-xl p-3 mb-2 border border-slate-700/50">
+          <p className="text-[11px] font-semibold text-slate-400">Tahun Ajaran 2025/2026</p>
+          <p className="text-xs font-bold text-indigo-400 mt-0.5">SMK RPL Digital</p>
+          <div className="flex items-center gap-1.5 mt-2 text-[10px] text-emerald-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Server API Terhubung
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};

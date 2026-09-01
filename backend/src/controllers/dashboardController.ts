@@ -1,0 +1,230 @@
+import { Response } from 'express';
+import prisma from '../config/prisma.js';
+import { AuthRequest } from '../middleware/auth.js';
+import { JournalStatus, Role } from '@prisma/client';
+
+export const getDashboardStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Tidak terautentikasi.' });
+      return;
+    }
+
+    const { role, studentId, teacherId, companySupervisorId } = req.user;
+
+    // 1. Admin Dashboard Stats
+    if (role === Role.SUPER_ADMIN || role === Role.ADMIN_PKL) {
+      const totalStudents = await prisma.student.count();
+      const totalTeachers = await prisma.teacher.count();
+      const totalCompanies = await prisma.company.count();
+      const activePlacements = await prisma.placement.count({ where: { status: 'BERJALAN' } });
+      const pendingJournals = await prisma.dailyJournal.count({ where: { status: JournalStatus.MENUNGGU_REVIEW } });
+      const totalAttendancesToday = await prisma.attendance.count({
+        where: {
+          date: {
+            gte: new Date(new Date().setHours(0, 0, 0, 0)),
+          },
+        },
+      });
+
+      const recentJournals = await prisma.dailyJournal.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          student: { include: { user: { select: { name: true } } } },
+          placement: { include: { company: { select: { name: true } } } },
+        },
+      });
+
+      const recentPlacements = await prisma.placement.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          student: { include: { user: true } },
+          company: true,
+          period: true,
+          teacher: { include: { user: true } },
+        },
+      });
+
+      res.json({
+        success: true,
+        data: {
+          role,
+          overview: {
+            totalStudents,
+            totalTeachers,
+            totalCompanies,
+            activePlacements,
+            pendingJournals,
+            totalAttendancesToday,
+          },
+          recentJournals,
+          recentPlacements,
+        },
+      });
+      return;
+    }
+
+    // 2. Student Dashboard Stats
+    if (role === Role.STUDENT && studentId) {
+      const placement = await prisma.placement.findFirst({
+        where: { studentId, status: 'BERJALAN' },
+        include: {
+          student: { include: { user: true } },
+          company: true,
+          period: true,
+          teacher: { include: { user: true } },
+          companySupervisor: { include: { user: true } },
+        },
+      });
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      const todayAttendance = await prisma.attendance.findFirst({
+        where: {
+          studentId,
+          date: { gte: today, lt: tomorrow },
+        },
+      });
+
+      const allAttendances = await prisma.attendance.findMany({ where: { studentId } });
+      const totalHadir = allAttendances.filter((a) => a.status === 'HADIR' || a.status === 'TERLAMBAT').length;
+      const totalIzinSakit = allAttendances.filter((a) => a.status === 'IZIN' || a.status === 'SAKIT').length;
+
+      const journals = await prisma.dailyJournal.findMany({
+        where: { studentId },
+        take: 5,
+        orderBy: { date: 'desc' },
+        include: { comments: { include: { user: true } } },
+      });
+
+      const assessments = placement
+        ? await prisma.assessment.findMany({
+            where: { placementId: placement.id },
+            include: { details: true },
+          })
+        : [];
+
+      res.json({
+        success: true,
+        data: {
+          role,
+          placement,
+          todayAttendance,
+          attendanceStats: {
+            totalDays: allAttendances.length,
+            hadir: totalHadir,
+            izinSakit: totalIzinSakit,
+          },
+          recentJournals: journals,
+          assessments,
+        },
+      });
+      return;
+    }
+
+    // 3. Teacher Dashboard Stats
+    if (role === Role.TEACHER && teacherId) {
+      const myStudents = await prisma.placement.findMany({
+        where: { teacherId, status: 'BERJALAN' },
+        include: {
+          student: { include: { user: true } },
+          company: true,
+          period: true,
+          _count: {
+            select: {
+              journals: true,
+              attendance: true,
+            },
+          },
+        },
+      });
+
+      const pendingJournals = await prisma.dailyJournal.findMany({
+        where: {
+          placement: { teacherId },
+          status: JournalStatus.MENUNGGU_REVIEW,
+        },
+        include: {
+          student: { include: { user: true } },
+          placement: { include: { company: true } },
+        },
+        orderBy: { date: 'desc' },
+        take: 10,
+      });
+
+      const recentMonitorings = await prisma.monitoring.findMany({
+        where: { teacherId },
+        include: {
+          placement: { include: { student: { include: { user: true } }, company: true } },
+        },
+        orderBy: { date: 'desc' },
+        take: 5,
+      });
+
+      res.json({
+        success: true,
+        data: {
+          role,
+          totalMentored: myStudents.length,
+          pendingReviewCount: pendingJournals.length,
+          students: myStudents,
+          pendingJournals,
+          recentMonitorings,
+        },
+      });
+      return;
+    }
+
+    // 4. Company Supervisor Dashboard Stats
+    if (role === Role.COMPANY_SUPERVISOR && companySupervisorId) {
+      const myInterns = await prisma.placement.findMany({
+        where: { companySupervisorId, status: 'BERJALAN' },
+        include: {
+          student: { include: { user: true } },
+          company: true,
+          period: true,
+          teacher: { include: { user: true } },
+          _count: {
+            select: {
+              journals: true,
+              attendance: true,
+            },
+          },
+        },
+      });
+
+      const pendingJournals = await prisma.dailyJournal.findMany({
+        where: {
+          placement: { companySupervisorId },
+          status: JournalStatus.MENUNGGU_REVIEW,
+        },
+        include: {
+          student: { include: { user: true } },
+        },
+        orderBy: { date: 'desc' },
+        take: 10,
+      });
+
+      res.json({
+        success: true,
+        data: {
+          role,
+          totalInterns: myInterns.length,
+          pendingReviewCount: pendingJournals.length,
+          interns: myInterns,
+          pendingJournals,
+        },
+      });
+      return;
+    }
+
+    res.json({ success: true, data: { role, message: 'Data siap.' } });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal memuat statistik dashboard.', error: error.message });
+  }
+};

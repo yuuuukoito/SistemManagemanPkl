@@ -1,0 +1,349 @@
+// Prisma Schema - Sistem Manajemen PKL Siswa
+// Sesuai Pedoman Perancangan dan Pengembangan Proyek RPL Versi 1.0 (2026)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN_PKL
+  STUDENT
+  TEACHER
+  COMPANY_SUPERVISOR
+}
+
+enum PlacementStatus {
+  PENGAJUAN
+  DISETUJUI
+  BERJALAN
+  SELESAI
+  DIBATALKAN
+}
+
+enum AttendanceStatus {
+  HADIR
+  TERLAMBAT
+  IZIN
+  SAKIT
+  ALPA
+}
+
+enum JournalStatus {
+  DRAFT
+  MENUNGGU_REVIEW
+  DISETUJUI
+  PERLU_REVISI
+}
+
+enum MonitoringStatus {
+  NORMAL
+  PERLU_REVIEW
+  BERMASALAH
+}
+
+enum EvaluatorType {
+  TEACHER
+  COMPANY
+}
+
+enum PeriodStatus {
+  PERSIAPAN
+  AKTIF
+  SELESAI
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  username     String   @unique
+  password     String
+  role         Role     @default(STUDENT)
+  avatar       String?
+  phone        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relasi
+  studentProfile           Student?
+  teacherProfile           Teacher?
+  companySupervisorProfile CompanySupervisor?
+  comments                 JournalComment[]
+  notifications            Notification[]
+
+  @@map("users")
+}
+
+model Student {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique
+  nis        String   @unique
+  nisn       String   @unique
+  className  String
+  major      String
+  contact    String?
+  address    String?  @db.Text
+  status     String   @default("AKTIF")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  placements Placement[]
+  attendance Attendance[]
+  journals   DailyJournal[]
+
+  @@map("students")
+}
+
+model Teacher {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique
+  nip        String   @unique
+  contact    String?
+  position   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  placements  Placement[]
+  monitorings Monitoring[]
+
+  @@map("teachers")
+}
+
+model Company {
+  id                Int      @id @default(autoincrement())
+  name              String
+  address           String   @db.Text
+  sector            String
+  picName           String
+  contact           String
+  email             String
+  quota             Int      @default(5)
+  statusCooperation String   @default("AKTIF")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  supervisors CompanySupervisor[]
+  placements  Placement[]
+
+  @@map("companies")
+}
+
+model CompanySupervisor {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique
+  companyId  Int
+  position   String?
+  contact    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  placements Placement[]
+
+  @@map("company_supervisors")
+}
+
+model InternshipPeriod {
+  id           Int          @id @default(autoincrement())
+  name         String
+  academicYear String
+  startDate    DateTime
+  endDate      DateTime
+  status       PeriodStatus @default(PERSIAPAN)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  placements   Placement[]
+
+  @@map("internship_periods")
+}
+
+model Placement {
+  id                  Int             @id @default(autoincrement())
+  studentId           Int
+  companyId           Int
+  periodId            Int
+  teacherId           Int?
+  companySupervisorId Int?
+  division            String?
+  status              PlacementStatus @default(BERJALAN)
+  startDate           DateTime?
+  endDate             DateTime?
+  notes               String?         @db.Text
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  student             Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  company             Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  period              InternshipPeriod   @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  teacher             Teacher?           @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  companySupervisor   CompanySupervisor? @relation(fields: [companySupervisorId], references: [id], onDelete: SetNull)
+  
+  attendance          Attendance[]
+  journals            DailyJournal[]
+  monitorings         Monitoring[]
+  assessments         Assessment[]
+  reports             Report[]
+
+  @@map("placements")
+}
+
+model Attendance {
+  id           Int              @id @default(autoincrement())
+  placementId  Int
+  studentId    Int
+  date         DateTime         @db.Date
+  checkInTime  DateTime?
+  checkOutTime DateTime?
+  status       AttendanceStatus @default(HADIR)
+  notes        String?          @db.Text
+  attachment   String?
+  latitude     Float?
+  longitude    Float?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  placement    Placement        @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, date])
+  @@map("attendance")
+}
+
+model DailyJournal {
+  id            Int             @id @default(autoincrement())
+  placementId   Int
+  studentId     Int
+  date          DateTime        @db.Date
+  startTime     String?
+  endTime       String?
+  activityTitle String
+  activityDesc  String          @db.Text
+  results       String?         @db.Text
+  obstacles     String?         @db.Text
+  status        JournalStatus   @default(MENUNGGU_REVIEW)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  placement     Placement           @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  student       Student             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  attachments   JournalAttachment[]
+  comments      JournalComment[]
+
+  @@map("daily_journals")
+}
+
+model JournalAttachment {
+  id         Int          @id @default(autoincrement())
+  journalId  Int
+  filePath   String
+  fileType   String?
+  fileName   String?
+  caption    String?
+  createdAt  DateTime     @default(now())
+
+  journal    DailyJournal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+
+  @@map("journal_attachments")
+}
+
+model JournalComment {
+  id        Int          @id @default(autoincrement())
+  journalId Int
+  userId    Int
+  comment   String       @db.Text
+  createdAt DateTime     @default(now())
+
+  journal   DailyJournal @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("journal_comments")
+}
+
+model Monitoring {
+  id          Int              @id @default(autoincrement())
+  placementId Int
+  teacherId   Int
+  date        DateTime         @db.Date
+  statusFlag  MonitoringStatus @default(NORMAL)
+  notes       String           @db.Text
+  followUp    String?          @db.Text
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  placement   Placement        @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  teacher     Teacher          @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@map("monitoring")
+}
+
+model Assessment {
+  id              Int                @id @default(autoincrement())
+  placementId     Int
+  evaluatorType   EvaluatorType
+  evaluatorUserId Int
+  finalScore      Float              @default(0)
+  predicate       String?
+  feedback        String?            @db.Text
+  status          String             @default("SUBMITTED")
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  placement       Placement          @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  details         AssessmentDetail[]
+
+  @@unique([placementId, evaluatorType])
+  @@map("assessments")
+}
+
+model AssessmentDetail {
+  id           Int        @id @default(autoincrement())
+  assessmentId Int
+  aspectName   String
+  score        Float
+  weight       Float      @default(1.0)
+  notes        String?
+
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+
+  @@map("assessment_details")
+}
+
+model Report {
+  id            Int       @id @default(autoincrement())
+  placementId   Int
+  reportType    String
+  generatedDate DateTime  @default(now())
+  fileUrl       String?
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now())
+
+  placement     Placement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+
+  @@map("reports")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  title     String
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  type      String   @default("INFO")
+  link      String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}

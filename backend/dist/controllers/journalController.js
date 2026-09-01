@@ -1,0 +1,306 @@
+import prisma from '../config/prisma.js';
+import { JournalStatus, Role } from '@prisma/client';
+// Get daily journals with filters
+export const getAllJournals = async (req, res) => {
+    try {
+        const { studentId, placementId, status, startDate, endDate, search } = req.query;
+        const where = {};
+        if (req.user?.role === Role.STUDENT && req.user.studentId) {
+            where.studentId = req.user.studentId;
+        }
+        else if (studentId) {
+            where.studentId = Number(studentId);
+        }
+        if (placementId)
+            where.placementId = Number(placementId);
+        if (status)
+            where.status = status;
+        if (startDate || endDate) {
+            where.date = {};
+            if (startDate)
+                where.date.gte = new Date(String(startDate));
+            if (endDate)
+                where.date.lte = new Date(String(endDate));
+        }
+        if (search) {
+            where.OR = [
+                { activityTitle: { contains: String(search) } },
+                { activityDesc: { contains: String(search) } },
+            ];
+        }
+        const journals = await prisma.dailyJournal.findMany({
+            where,
+            include: {
+                student: {
+                    include: {
+                        user: { select: { name: true, email: true, avatar: true } },
+                    },
+                },
+                placement: {
+                    include: {
+                        company: { select: { name: true } },
+                        teacher: { include: { user: { select: { name: true } } } },
+                        companySupervisor: { include: { user: { select: { name: true } } } },
+                    },
+                },
+                attachments: true,
+                comments: {
+                    include: {
+                        user: { select: { id: true, name: true, role: true, avatar: true } },
+                    },
+                    orderBy: { createdAt: 'asc' },
+                },
+            },
+            orderBy: { date: 'desc' },
+        });
+        res.json({ success: true, data: journals });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memuat jurnal harian.', error: error.message });
+    }
+};
+// Get single journal detail
+export const getJournalById = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const journal = await prisma.dailyJournal.findUnique({
+            where: { id: Number(id) },
+            include: {
+                student: { include: { user: true } },
+                placement: {
+                    include: {
+                        company: true,
+                        teacher: { include: { user: true } },
+                        companySupervisor: { include: { user: true } },
+                    },
+                },
+                attachments: true,
+                comments: {
+                    include: {
+                        user: { select: { id: true, name: true, role: true, avatar: true } },
+                    },
+                    orderBy: { createdAt: 'asc' },
+                },
+            },
+        });
+        if (!journal) {
+            res.status(404).json({ success: false, message: 'Jurnal tidak ditemukan.' });
+            return;
+        }
+        res.json({ success: true, data: journal });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal mengambil detail jurnal.', error: error.message });
+    }
+};
+// Create new daily journal (Student only)
+export const createJournal = async (req, res) => {
+    try {
+        if (!req.user || !req.user.studentId) {
+            res.status(400).json({ success: false, message: 'Hanya siswa yang dapat membuat jurnal harian.' });
+            return;
+        }
+        const { date, startTime, endTime, activityTitle, activityDesc, results, obstacles, isDraft } = req.body;
+        const files = req.files;
+        if (!date || !activityTitle || !activityDesc) {
+            res.status(400).json({ success: false, message: 'Tanggal, judul kegiatan, dan deskripsi kegiatan wajib diisi.' });
+            return;
+        }
+        const placement = await prisma.placement.findFirst({
+            where: {
+                studentId: req.user.studentId,
+                status: 'BERJALAN',
+            },
+        });
+        if (!placement) {
+            res.status(400).json({ success: false, message: 'Anda belum memiliki penempatan PKL aktif.' });
+            return;
+        }
+        const targetDate = new Date(date);
+        const dateOnly = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+        const status = isDraft === 'true' || isDraft === true ? JournalStatus.DRAFT : JournalStatus.MENUNGGU_REVIEW;
+        const journal = await prisma.dailyJournal.create({
+            data: {
+                placementId: placement.id,
+                studentId: req.user.studentId,
+                date: dateOnly,
+                startTime: startTime || '08:00',
+                endTime: endTime || '17:00',
+                activityTitle,
+                activityDesc,
+                results: results || '',
+                obstacles: obstacles || '',
+                status,
+            },
+        });
+        // Handle uploaded documentation photos/files
+        if (files && files.length > 0) {
+            const attachmentsData = files.map((file) => ({
+                journalId: journal.id,
+                filePath: `/uploads/${file.filename}`,
+                fileType: file.mimetype,
+                fileName: file.originalname,
+                caption: 'Dokumentasi Aktivitas',
+            }));
+            await prisma.journalAttachment.createMany({
+                data: attachmentsData,
+            });
+        }
+        // Notify teacher if submitted
+        if (status === JournalStatus.MENUNGGU_REVIEW && placement.teacherId) {
+            const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
+            if (teacher) {
+                await prisma.notification.create({
+                    data: {
+                        userId: teacher.userId,
+                        title: 'Jurnal Baru Menunggu Review',
+                        message: `${req.user.name} mengunggah jurnal: "${activityTitle}"`,
+                        type: 'INFO',
+                        link: `/guru/review-jurnal/${journal.id}`,
+                    },
+                });
+            }
+        }
+        res.status(201).json({
+            success: true,
+            message: status === JournalStatus.DRAFT ? 'Jurnal berhasil disimpan sebagai draf.' : 'Jurnal berhasil dikirim untuk direview.',
+            data: journal,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal membuat jurnal.', error: error.message });
+    }
+};
+// Update journal
+export const updateJournal = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { date, startTime, endTime, activityTitle, activityDesc, results, obstacles, isDraft } = req.body;
+        const files = req.files;
+        const existingJournal = await prisma.dailyJournal.findUnique({ where: { id: Number(id) } });
+        if (!existingJournal) {
+            res.status(404).json({ success: false, message: 'Jurnal tidak ditemukan.' });
+            return;
+        }
+        // Check ownership if student
+        if (req.user?.role === Role.STUDENT && existingJournal.studentId !== req.user.studentId) {
+            res.status(403).json({ success: false, message: 'Anda tidak memiliki hak mengubah jurnal ini.' });
+            return;
+        }
+        let status = existingJournal.status;
+        if (isDraft === 'false' || isDraft === false) {
+            status = JournalStatus.MENUNGGU_REVIEW;
+        }
+        const updated = await prisma.dailyJournal.update({
+            where: { id: Number(id) },
+            data: {
+                ...(date && { date: new Date(date) }),
+                ...(startTime && { startTime }),
+                ...(endTime && { endTime }),
+                ...(activityTitle && { activityTitle }),
+                ...(activityDesc && { activityDesc }),
+                ...(results !== undefined && { results }),
+                ...(obstacles !== undefined && { obstacles }),
+                status,
+            },
+        });
+        if (files && files.length > 0) {
+            const attachmentsData = files.map((file) => ({
+                journalId: updated.id,
+                filePath: `/uploads/${file.filename}`,
+                fileType: file.mimetype,
+                fileName: file.originalname,
+                caption: 'Dokumentasi Tambahan',
+            }));
+            await prisma.journalAttachment.createMany({
+                data: attachmentsData,
+            });
+        }
+        res.json({ success: true, message: 'Jurnal berhasil diperbarui.', data: updated });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memperbarui jurnal.', error: error.message });
+    }
+};
+// Review Journal Status (Approve / Request Revision)
+export const reviewJournal = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { status, comment } = req.body;
+        if (!status || ![JournalStatus.DISETUJUI, JournalStatus.PERLU_REVISI].includes(status)) {
+            res.status(400).json({ success: false, message: 'Status review harus DISETUJUI atau PERLU_REVISI.' });
+            return;
+        }
+        const journal = await prisma.dailyJournal.findUnique({
+            where: { id: Number(id) },
+            include: {
+                student: { include: { user: true } },
+            },
+        });
+        if (!journal) {
+            res.status(404).json({ success: false, message: 'Jurnal tidak ditemukan.' });
+            return;
+        }
+        const updated = await prisma.dailyJournal.update({
+            where: { id: Number(id) },
+            data: { status },
+        });
+        // Add review comment if provided
+        if (comment && req.user) {
+            await prisma.journalComment.create({
+                data: {
+                    journalId: Number(id),
+                    userId: req.user.id,
+                    comment,
+                },
+            });
+        }
+        // Notify student
+        await prisma.notification.create({
+            data: {
+                userId: journal.student.userId,
+                title: status === JournalStatus.DISETUJUI ? 'Jurnal Disetujui' : 'Jurnal Perlu Revisi',
+                message: `Jurnal tanggal ${journal.date.toISOString().split('T')[0]} telah ${status === JournalStatus.DISETUJUI ? 'disetujui' : 'diminta revisi'} oleh ${req.user?.name}.`,
+                type: status === JournalStatus.DISETUJUI ? 'SUCCESS' : 'WARNING',
+                link: `/siswa/jurnal`,
+            },
+        });
+        res.json({
+            success: true,
+            message: `Status jurnal berhasil diubah menjadi ${status}.`,
+            data: updated,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal mereview jurnal.', error: error.message });
+    }
+};
+// Add comment to journal
+export const addJournalComment = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { comment } = req.body;
+        if (!comment) {
+            res.status(400).json({ success: false, message: 'Isi komentar tidak boleh kosong.' });
+            return;
+        }
+        if (!req.user) {
+            res.status(401).json({ success: false, message: 'Tidak terautentikasi.' });
+            return;
+        }
+        const newComment = await prisma.journalComment.create({
+            data: {
+                journalId: Number(id),
+                userId: req.user.id,
+                comment,
+            },
+            include: {
+                user: { select: { id: true, name: true, role: true, avatar: true } },
+            },
+        });
+        res.status(201).json({ success: true, message: 'Komentar berhasil ditambahkan.', data: newComment });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal menambahkan komentar.', error: error.message });
+    }
+};

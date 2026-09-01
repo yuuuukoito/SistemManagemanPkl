@@ -1,0 +1,197 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import prisma from '../config/prisma.js';
+export const login = async (req, res) => {
+    try {
+        const { identifier, password } = req.body;
+        if (!identifier || !password) {
+            res.status(400).json({ success: false, message: 'Email/Username dan password wajib diisi.' });
+            return;
+        }
+        const user = await prisma.user.findFirst({
+            where: {
+                OR: [
+                    { email: identifier },
+                    { username: identifier },
+                ],
+            },
+            include: {
+                studentProfile: {
+                    include: {
+                        placements: {
+                            where: { status: 'BERJALAN' },
+                            include: {
+                                company: true,
+                                teacher: { include: { user: true } },
+                                companySupervisor: { include: { user: true } },
+                                period: true,
+                            },
+                        },
+                    },
+                },
+                teacherProfile: true,
+                companySupervisorProfile: {
+                    include: {
+                        company: true,
+                    },
+                },
+            },
+        });
+        if (!user) {
+            res.status(401).json({ success: false, message: 'Email atau username tidak ditemukan.' });
+            return;
+        }
+        if (!user.isActive) {
+            res.status(403).json({ success: false, message: 'Akun Anda sedang dinonaktifkan oleh Administrator.' });
+            return;
+        }
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            res.status(401).json({ success: false, message: 'Kata sandi tidak sesuai.' });
+            return;
+        }
+        const secret = process.env.JWT_SECRET || 'supersecretkey_sistem_manajemen_pkl_rpl_2026';
+        const token = jwt.sign({ id: user.id, email: user.email, username: user.username, role: user.role }, secret, { expiresIn: '7d' });
+        // Exclude password from response
+        const { password: _, ...userWithoutPassword } = user;
+        res.json({
+            success: true,
+            message: 'Login berhasil.',
+            data: {
+                token,
+                user: userWithoutPassword,
+            },
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Terjadi kesalahan pada server saat login.', error: error.message });
+    }
+};
+export const getMe = async (req, res) => {
+    try {
+        if (!req.user) {
+            res.status(401).json({ success: false, message: 'Tidak terautentikasi.' });
+            return;
+        }
+        const user = await prisma.user.findUnique({
+            where: { id: req.user.id },
+            include: {
+                studentProfile: {
+                    include: {
+                        placements: {
+                            include: {
+                                company: true,
+                                teacher: { include: { user: true } },
+                                companySupervisor: { include: { user: true } },
+                                period: true,
+                            },
+                        },
+                    },
+                },
+                teacherProfile: {
+                    include: {
+                        placements: {
+                            include: {
+                                student: { include: { user: true } },
+                                company: true,
+                            },
+                        },
+                    },
+                },
+                companySupervisorProfile: {
+                    include: {
+                        company: true,
+                        placements: {
+                            include: {
+                                student: { include: { user: true } },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        if (!user) {
+            res.status(404).json({ success: false, message: 'User tidak ditemukan.' });
+            return;
+        }
+        const { password: _, ...userWithoutPassword } = user;
+        res.json({
+            success: true,
+            data: userWithoutPassword,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal mengambil data profil.', error: error.message });
+    }
+};
+export const updateProfile = async (req, res) => {
+    try {
+        if (!req.user) {
+            res.status(401).json({ success: false, message: 'Tidak terautentikasi.' });
+            return;
+        }
+        const { name, phone, oldPassword, newPassword } = req.body;
+        const currentUser = await prisma.user.findUnique({ where: { id: req.user.id } });
+        if (!currentUser) {
+            res.status(404).json({ success: false, message: 'User tidak ditemukan.' });
+            return;
+        }
+        const updateData = {};
+        if (name)
+            updateData.name = name;
+        if (phone)
+            updateData.phone = phone;
+        if (newPassword) {
+            if (!oldPassword) {
+                res.status(400).json({ success: false, message: 'Password lama wajib disertakan untuk mengganti password.' });
+                return;
+            }
+            const isMatch = await bcrypt.compare(oldPassword, currentUser.password);
+            if (!isMatch) {
+                res.status(400).json({ success: false, message: 'Password lama tidak sesuai.' });
+                return;
+            }
+            updateData.password = await bcrypt.hash(newPassword, 10);
+        }
+        const updatedUser = await prisma.user.update({
+            where: { id: req.user.id },
+            data: updateData,
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                username: true,
+                role: true,
+                phone: true,
+                avatar: true,
+                isActive: true,
+            },
+        });
+        res.json({
+            success: true,
+            message: 'Profil berhasil diperbarui.',
+            data: updatedUser,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memperbarui profil.', error: error.message });
+    }
+};
+export const getDemoAccounts = async (_req, res) => {
+    try {
+        const demoUsers = [
+            { role: 'SUPER_ADMIN', name: 'Super Administrator', email: 'superadmin@smk.sch.id', pass: 'admin123', label: 'Super Admin Sistem' },
+            { role: 'ADMIN_PKL', name: 'Drs. H. Mulyono', email: 'admin.pkl@smk.sch.id', pass: 'admin123', label: 'Koordinator Admin PKL' },
+            { role: 'TEACHER', name: 'Budi Santoso, M.Kom', email: 'budi.santoso@smk.sch.id', pass: 'guru123', label: 'Guru Pembimbing Sekolah' },
+            { role: 'COMPANY_SUPERVISOR', name: 'Rian Pratama (PT Telkom)', email: 'rian.pratama@telkom.co.id', pass: 'dudi123', label: 'Pembimbing Industri (DUDI)' },
+            { role: 'STUDENT', name: 'Ahmad Fauzi (XII RPL 1)', email: 'ahmad.fauzi@siswa.smk.sch.id', pass: 'siswa123', label: 'Siswa Peserta PKL' },
+        ];
+        res.json({
+            success: true,
+            data: demoUsers,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memuat akun demo.', error: error.message });
+    }
+};
