@@ -24,7 +24,12 @@ import {
   Clock,
 } from 'lucide-react';
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile }) => {
   const pathname = usePathname();
   const { user } = useAuth();
   const role = user?.role;
@@ -67,11 +72,20 @@ export const Sidebar: React.FC = () => {
     ];
   }
 
-  return (
-    <aside className="w-64 shrink-0 h-full overflow-y-auto bg-slate-900 text-slate-300 flex flex-col justify-between p-4 border-r border-slate-800">
+  const renderContent = () => (
+    <>
       <div>
-        <div className="px-3 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-          Menu Navigasi
+        <div className="px-3 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+          <span>Menu Navigasi</span>
+          {onCloseMobile && (
+            <button
+              onClick={onCloseMobile}
+              className="md:hidden text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+              title="Tutup Menu"
+            >
+              ✕
+            </button>
+          )}
         </div>
         <nav className="mt-2 space-y-1">
           {navItems.map((item) => {
@@ -80,6 +94,7 @@ export const Sidebar: React.FC = () => {
               <a
                 key={item.href}
                 href={item.href}
+                onClick={onCloseMobile}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                   isActive
                     ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/50 font-bold'
@@ -95,6 +110,7 @@ export const Sidebar: React.FC = () => {
           <div className="pt-3 mt-3 border-t border-slate-800/80">
             <a
               href="/profil"
+              onClick={onCloseMobile}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 pathname === '/profil'
                   ? 'bg-indigo-600 text-white shadow-md shadow-indigo-900/50 font-bold'
@@ -118,6 +134,32 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop Static Sidebar */}
+      <aside className="hidden md:flex w-64 shrink-0 h-full overflow-y-auto bg-slate-900 text-slate-300 flex-col justify-between p-4 border-r border-slate-800">
+        {renderContent()}
+      </aside>
+
+      {/* Mobile Drawer Overlay */}
+      {isOpenMobile && (
+        <div
+          onClick={onCloseMobile}
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-40 md:hidden animate-in fade-in duration-200"
+        />
+      )}
+
+      {/* Mobile Slide-over Sidebar Drawer */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-72 h-full bg-slate-900 text-slate-300 flex flex-col justify-between p-4 border-r border-slate-800 transform transition-transform duration-300 ease-in-out md:hidden ${
+          isOpenMobile ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {renderContent()}
+      </aside>
+    </>
   );
 };

@@ -3,9 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
-import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X, Trash2 } from 'lucide-react';
+import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X, Trash2, Menu } from 'lucide-react';
 
-export const Navbar: React.FC = () => {
+interface NavbarProps {
+  onToggleSidebar?: () => void;
+  isMobileSidebarOpen?: boolean;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebarOpen }) => {
   const { user, logout } = useAuth();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -65,23 +70,33 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="h-16 shrink-0 flex items-center justify-between px-6 bg-white/95 backdrop-blur border-b border-slate-200 z-30 transition-all">
-      <div className="flex items-center gap-3">
-        <a href="/" className="flex items-center gap-2.5">
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white font-bold text-lg shadow-md shadow-indigo-200">
+    <header className="h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 bg-white/95 backdrop-blur border-b border-slate-200 z-30 transition-all">
+      <div className="flex items-center gap-2 sm:gap-3">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            className="p-2 -ml-1 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer"
+            title={isMobileSidebarOpen ? 'Tutup Menu' : 'Buka Menu'}
+          >
+            {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        )}
+        <a href="/" className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white font-bold text-base sm:text-lg shadow-md shadow-indigo-200">
             PKL
           </div>
           <div>
-            <h1 className="font-bold text-slate-800 text-sm tracking-tight leading-tight">
+            <h1 className="font-bold text-slate-800 text-xs sm:text-sm tracking-tight leading-tight truncate max-w-[150px] sm:max-w-none">
               Sistem Manajemen PKL
             </h1>
-            <p className="text-[11px] text-slate-500 font-medium">SMK RPL Digital Platform • 2026</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium hidden sm:block">SMK RPL Digital Platform • 2026</p>
           </div>
         </a>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="hidden md:flex items-center gap-2">
+      <div className="flex items-center gap-2 sm:gap-4">
+        <div className="hidden lg:flex items-center gap-2">
           {getRoleBadge(user?.role)}
         </div>
 
@@ -101,7 +116,7 @@ export const Navbar: React.FC = () => {
           </button>
 
           {showNotifDropdown && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-[-3rem] sm:right-0 mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-xs text-slate-800">Notifikasi</span>

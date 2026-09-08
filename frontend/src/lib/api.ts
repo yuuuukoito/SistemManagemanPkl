@@ -3,8 +3,12 @@ export function getApiBaseUrl(): string {
     return process.env.NEXT_PUBLIC_API_URL;
   }
   if (typeof window !== 'undefined') {
-    const host = window.location.hostname === 'localhost' ? '127.0.0.1' : window.location.hostname;
-    return `http://${host}:5000/api`;
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return `http://${hostname}:5000/api`;
+    }
+    // For Cloudflare Tunnel / external domain access, use relative /api (proxied by Next.js rewrites)
+    return '/api';
   }
   return 'http://127.0.0.1:5000/api';
 }
@@ -14,8 +18,11 @@ export function getBackendBaseUrl(): string {
     return process.env.NEXT_PUBLIC_API_URL.replace(/\/api\/?$/, '');
   }
   if (typeof window !== 'undefined') {
-    const host = window.location.hostname === 'localhost' ? '127.0.0.1' : window.location.hostname;
-    return `http://${host}:5000`;
+    const hostname = window.location.hostname;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return `http://${hostname}:5000`;
+    }
+    return '';
   }
   return 'http://127.0.0.1:5000';
 }

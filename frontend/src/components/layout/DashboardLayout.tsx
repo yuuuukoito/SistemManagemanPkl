@@ -15,6 +15,7 @@ interface DashboardLayoutProps {
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState<boolean>(false);
 
   useEffect(() => {
     if (!loading) {
@@ -57,10 +58,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
 
   return (
     <div className="h-screen w-full flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
-      <Navbar />
-      <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto max-w-7xl">
+      <Navbar
+        onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+        isMobileSidebarOpen={isMobileSidebarOpen}
+      />
+      <div className="flex flex-1 overflow-hidden relative">
+        <Sidebar
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        />
+        <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto max-w-7xl w-full">
           {children}
         </main>
       </div>
