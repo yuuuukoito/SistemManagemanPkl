@@ -23,7 +23,11 @@ export const getDashboardStats = async (req, res) => {
             });
             const recentJournals = await prisma.dailyJournal.findMany({
                 take: 5,
-                orderBy: { createdAt: 'desc' },
+                orderBy: [
+                    { date: 'desc' },
+                    { createdAt: 'desc' },
+                    { id: 'desc' },
+                ],
                 include: {
                     student: { include: { user: { select: { name: true } } } },
                     placement: { include: { company: { select: { name: true } } } },
@@ -59,16 +63,69 @@ export const getDashboardStats = async (req, res) => {
         }
         // 2. Student Dashboard Stats
         if (role === Role.STUDENT && studentId) {
-            const placement = await prisma.placement.findFirst({
-                where: { studentId, status: 'BERJALAN' },
+            let placement = await prisma.placement.findFirst({
+                where: { studentId, status: { in: ['BERJALAN', 'DISETUJUI', 'PENGAJUAN'] } },
                 include: {
                     student: { include: { user: true } },
-                    company: true,
+                    company: {
+                        include: {
+                            supervisors: { include: { user: true } },
+                        },
+                    },
                     period: true,
                     teacher: { include: { user: true } },
                     companySupervisor: { include: { user: true } },
                 },
+                orderBy: { createdAt: 'desc' },
             });
+            if (!placement) {
+                placement = await prisma.placement.findFirst({
+                    where: { studentId },
+                    include: {
+                        student: { include: { user: true } },
+                        company: {
+                            include: {
+                                supervisors: { include: { user: true } },
+                            },
+                        },
+                        period: true,
+                        teacher: { include: { user: true } },
+                        companySupervisor: { include: { user: true } },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                });
+            }
+            if (placement) {
+                // Dynamic fallback & auto-linking if teacher is null on placement
+                if (!placement.teacher) {
+                    const defaultTeacher = await prisma.teacher.findFirst({
+                        include: { user: true },
+                        orderBy: { id: 'asc' },
+                    });
+                    if (defaultTeacher) {
+                        placement.teacher = defaultTeacher;
+                        await prisma.placement.update({
+                            where: { id: placement.id },
+                            data: { teacherId: defaultTeacher.id },
+                        }).catch(() => { });
+                    }
+                }
+                // Dynamic fallback & auto-linking if companySupervisor is null on placement
+                if (!placement.companySupervisor) {
+                    const supervisor = await prisma.companySupervisor.findFirst({
+                        where: { companyId: placement.companyId },
+                        include: { user: true },
+                        orderBy: { id: 'asc' },
+                    });
+                    if (supervisor) {
+                        placement.companySupervisor = supervisor;
+                        await prisma.placement.update({
+                            where: { id: placement.id },
+                            data: { companySupervisorId: supervisor.id },
+                        }).catch(() => { });
+                    }
+                }
+            }
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             const tomorrow = new Date(today);
@@ -85,7 +142,11 @@ export const getDashboardStats = async (req, res) => {
             const journals = await prisma.dailyJournal.findMany({
                 where: { studentId },
                 take: 5,
-                orderBy: { date: 'desc' },
+                orderBy: [
+                    { date: 'desc' },
+                    { createdAt: 'desc' },
+                    { id: 'desc' },
+                ],
                 include: { comments: { include: { user: true } } },
             });
             const assessments = placement
@@ -118,7 +179,7 @@ export const getDashboardStats = async (req, res) => {
                     { teacherId },
                     { teacherId: null },
                 ],
-                status: 'BERJALAN',
+                status: { in: ['BERJALAN', 'DISETUJUI', 'PENGAJUAN'] },
             };
             const myStudents = await prisma.placement.findMany({
                 where: placementWhere,
@@ -134,16 +195,22 @@ export const getDashboardStats = async (req, res) => {
                     },
                 },
             });
+            // Fetch journals requiring teacher review (only MENUNGGU_REVIEW status for teacher)
             const pendingJournals = await prisma.dailyJournal.findMany({
                 where: {
                     placement: placementWhere,
-                    status: JournalStatus.MENUNGGU_REVIEW,
+                    teacherStatus: JournalStatus.MENUNGGU_REVIEW,
                 },
                 include: {
                     student: { include: { user: true } },
                     placement: { include: { company: true } },
+                    comments: { include: { user: true } },
                 },
-                orderBy: { date: 'desc' },
+                orderBy: [
+                    { date: 'desc' },
+                    { createdAt: 'desc' },
+                    { id: 'desc' },
+                ],
                 take: 10,
             });
             const recentMonitorings = await prisma.monitoring.findMany({
@@ -198,12 +265,16 @@ export const getDashboardStats = async (req, res) => {
             const pendingJournals = await prisma.dailyJournal.findMany({
                 where: {
                     placement: placementCondition,
-                    status: JournalStatus.MENUNGGU_REVIEW,
+                    mentorStatus: JournalStatus.MENUNGGU_REVIEW,
                 },
                 include: {
                     student: { include: { user: true } },
                 },
-                orderBy: { date: 'desc' },
+                orderBy: [
+                    { date: 'desc' },
+                    { createdAt: 'desc' },
+                    { id: 'desc' },
+                ],
                 take: 10,
             });
             res.json({

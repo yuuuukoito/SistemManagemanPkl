@@ -96,7 +96,17 @@ export const createCompany = async (req, res) => {
 export const updateCompany = async (req, res) => {
     try {
         const { id } = req.params;
+        const authReq = req;
         const { name, address, sector, picName, contact, email, quota, statusCooperation, checkInTime, lateTolerance, checkOutTime } = req.body;
+        if (authReq.user?.role === Role.COMPANY_SUPERVISOR) {
+            const supervisor = await prisma.companySupervisor.findUnique({
+                where: { id: authReq.user.companySupervisorId },
+            });
+            if (!supervisor || supervisor.companyId !== Number(id)) {
+                res.status(403).json({ success: false, message: 'Anda hanya dapat mengubah jam kerja perusahaan tempat Anda bertugas.' });
+                return;
+            }
+        }
         const company = await prisma.company.update({
             where: { id: Number(id) },
             data: {

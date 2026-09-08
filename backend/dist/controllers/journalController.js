@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import prisma from '../config/prisma.js';
 import { JournalStatus, Role } from '@prisma/client';
 // Get daily journals with filters
@@ -22,7 +24,10 @@ export const getAllJournals = async (req, res) => {
         }
         else if (req.user?.role === Role.TEACHER && req.user.teacherId) {
             where.placement = {
-                teacherId: req.user.teacherId,
+                OR: [
+                    { teacherId: req.user.teacherId },
+                    { teacherId: null },
+                ],
             };
         }
         else if (studentId) {
@@ -30,8 +35,30 @@ export const getAllJournals = async (req, res) => {
         }
         if (placementId)
             where.placementId = Number(placementId);
-        if (status)
-            where.status = status;
+        if (status) {
+            if (status === 'MENUNGGU_REVIEW') {
+                if (req.user?.role === Role.TEACHER) {
+                    where.teacherStatus = JournalStatus.MENUNGGU_REVIEW;
+                }
+                else if (req.user?.role === Role.COMPANY_SUPERVISOR) {
+                    where.mentorStatus = JournalStatus.MENUNGGU_REVIEW;
+                }
+                else {
+                    where.status = JournalStatus.MENUNGGU_REVIEW;
+                }
+            }
+            else {
+                if (req.user?.role === Role.TEACHER) {
+                    where.teacherStatus = status;
+                }
+                else if (req.user?.role === Role.COMPANY_SUPERVISOR) {
+                    where.mentorStatus = status;
+                }
+                else {
+                    where.status = status;
+                }
+            }
+        }
         if (startDate || endDate) {
             where.date = {};
             if (startDate)
@@ -68,7 +95,11 @@ export const getAllJournals = async (req, res) => {
                     orderBy: { createdAt: 'asc' },
                 },
             },
-            orderBy: { date: 'desc' },
+            orderBy: [
+                { date: 'desc' },
+                { createdAt: 'desc' },
+                { id: 'desc' },
+            ],
         });
         res.json({ success: true, data: journals });
     }
@@ -148,6 +179,8 @@ export const createJournal = async (req, res) => {
                 results: results || '',
                 obstacles: obstacles || '',
                 status,
+                teacherStatus: status,
+                mentorStatus: status,
             },
         });
         // Handle uploaded documentation photos/files
@@ -163,18 +196,50 @@ export const createJournal = async (req, res) => {
                 data: attachmentsData,
             });
         }
-        // Notify teacher if submitted
-        if (status === JournalStatus.MENUNGGU_REVIEW && placement.teacherId) {
-            const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
-            if (teacher) {
-                await prisma.notification.create({
-                    data: {
-                        userId: teacher.userId,
-                        title: 'Jurnal Baru Menunggu Review',
-                        message: `${req.user.name} mengunggah jurnal: "${activityTitle}"`,
-                        type: 'INFO',
-                        link: `/guru/review-jurnal/${journal.id}`,
-                    },
+        // Notify teacher, mentor, and admins if submitted
+        if (status === JournalStatus.MENUNGGU_REVIEW) {
+            const recipientUserIds = new Set();
+            // 1. Teacher (assigned or all teachers)
+            if (placement.teacherId) {
+                const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
+                if (teacher)
+                    recipientUserIds.add(teacher.userId);
+            }
+            else {
+                const teachers = await prisma.teacher.findMany({ select: { userId: true } });
+                teachers.forEach((t) => recipientUserIds.add(t.userId));
+            }
+            // 2. Mentor DUDI (assigned or all mentors for company)
+            if (placement.companySupervisorId) {
+                const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
+                if (supervisor)
+                    recipientUserIds.add(supervisor.userId);
+            }
+            else if (placement.companyId) {
+                const supervisors = await prisma.companySupervisor.findMany({
+                    where: { companyId: placement.companyId },
+                    select: { userId: true },
+                });
+                supervisors.forEach((s) => recipientUserIds.add(s.userId));
+            }
+            // 3. Admin PKL & Super Admin
+            const admins = await prisma.user.findMany({
+                where: { role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] } },
+                select: { id: true },
+            });
+            admins.forEach((a) => recipientUserIds.add(a.id));
+            if (req.user.id)
+                recipientUserIds.delete(req.user.id);
+            const notificationsData = Array.from(recipientUserIds).map((userId) => ({
+                userId,
+                title: 'Jurnal Siswa Baru',
+                message: `${req.user?.name} mengunggah jurnal harian baru: "${activityTitle}"`,
+                type: 'INFO',
+                link: `/guru/review-jurnal/${journal.id}`,
+            }));
+            if (notificationsData.length > 0) {
+                await prisma.notification.createMany({
+                    data: notificationsData,
                 });
             }
         }
@@ -194,7 +259,12 @@ export const updateJournal = async (req, res) => {
         const { id } = req.params;
         const { date, startTime, endTime, activityTitle, activityDesc, results, obstacles, isDraft } = req.body;
         const files = req.files;
-        const existingJournal = await prisma.dailyJournal.findUnique({ where: { id: Number(id) } });
+        const existingJournal = await prisma.dailyJournal.findUnique({
+            where: { id: Number(id) },
+            include: {
+                placement: true,
+            },
+        });
         if (!existingJournal) {
             res.status(404).json({ success: false, message: 'Jurnal tidak ditemukan.' });
             return;
@@ -205,8 +275,12 @@ export const updateJournal = async (req, res) => {
             return;
         }
         let status = existingJournal.status;
+        let teacherStatus = existingJournal.teacherStatus;
+        let mentorStatus = existingJournal.mentorStatus;
         if (isDraft === 'false' || isDraft === false) {
             status = JournalStatus.MENUNGGU_REVIEW;
+            teacherStatus = JournalStatus.MENUNGGU_REVIEW;
+            mentorStatus = JournalStatus.MENUNGGU_REVIEW;
         }
         const updated = await prisma.dailyJournal.update({
             where: { id: Number(id) },
@@ -219,6 +293,8 @@ export const updateJournal = async (req, res) => {
                 ...(results !== undefined && { results }),
                 ...(obstacles !== undefined && { obstacles }),
                 status,
+                teacherStatus,
+                mentorStatus,
             },
         });
         if (files && files.length > 0) {
@@ -233,6 +309,37 @@ export const updateJournal = async (req, res) => {
                 data: attachmentsData,
             });
         }
+        // Notify teacher and mentor if submitted
+        if (status === JournalStatus.MENUNGGU_REVIEW && existingJournal.status !== JournalStatus.MENUNGGU_REVIEW) {
+            if (existingJournal.placement?.teacherId) {
+                const teacher = await prisma.teacher.findUnique({ where: { id: existingJournal.placement.teacherId } });
+                if (teacher) {
+                    await prisma.notification.create({
+                        data: {
+                            userId: teacher.userId,
+                            title: 'Jurnal Diperbarui - Menunggu Review Guru',
+                            message: `${req.user?.name} memperbarui jurnal untuk direview: "${activityTitle || existingJournal.activityTitle}"`,
+                            type: 'INFO',
+                            link: `/guru/review-jurnal/${updated.id}`,
+                        },
+                    });
+                }
+            }
+            if (existingJournal.placement?.companySupervisorId) {
+                const supervisor = await prisma.companySupervisor.findUnique({ where: { id: existingJournal.placement.companySupervisorId } });
+                if (supervisor) {
+                    await prisma.notification.create({
+                        data: {
+                            userId: supervisor.userId,
+                            title: 'Jurnal Diperbarui - Menunggu Validasi Mentor',
+                            message: `${req.user?.name} memperbarui jurnal untuk divalidasi: "${activityTitle || existingJournal.activityTitle}"`,
+                            type: 'INFO',
+                            link: `/industri/jurnal`,
+                        },
+                    });
+                }
+            }
+        }
         res.json({ success: true, message: 'Jurnal berhasil diperbarui.', data: updated });
     }
     catch (error) {
@@ -243,8 +350,8 @@ export const updateJournal = async (req, res) => {
 export const reviewJournal = async (req, res) => {
     try {
         const { id } = req.params;
-        const { status, comment } = req.body;
-        if (!status || ![JournalStatus.DISETUJUI, JournalStatus.PERLU_REVISI].includes(status)) {
+        const { status: reviewStatus, comment, targetRole } = req.body;
+        if (!reviewStatus || ![JournalStatus.DISETUJUI, JournalStatus.PERLU_REVISI].includes(reviewStatus)) {
             res.status(400).json({ success: false, message: 'Status review harus DISETUJUI atau PERLU_REVISI.' });
             return;
         }
@@ -258,9 +365,52 @@ export const reviewJournal = async (req, res) => {
             res.status(404).json({ success: false, message: 'Jurnal tidak ditemukan.' });
             return;
         }
+        let newTeacherStatus = journal.teacherStatus;
+        let newMentorStatus = journal.mentorStatus;
+        let reviewerTitle = 'Guru Pembimbing';
+        if (req.user?.role === Role.TEACHER) {
+            newTeacherStatus = reviewStatus;
+            reviewerTitle = 'Guru Pembimbing';
+        }
+        else if (req.user?.role === Role.COMPANY_SUPERVISOR) {
+            newMentorStatus = reviewStatus;
+            reviewerTitle = 'Mentor Industri (DUDI)';
+        }
+        else {
+            // Super Admin or Admin PKL
+            if (targetRole === 'MENTOR') {
+                newMentorStatus = reviewStatus;
+                reviewerTitle = 'Mentor Industri (DUDI)';
+            }
+            else if (targetRole === 'TEACHER') {
+                newTeacherStatus = reviewStatus;
+                reviewerTitle = 'Guru Pembimbing';
+            }
+            else {
+                // Default update both or update teacher
+                newTeacherStatus = reviewStatus;
+                newMentorStatus = reviewStatus;
+                reviewerTitle = 'Admin PKL';
+            }
+        }
+        // Determine overall status
+        let overallStatus = JournalStatus.MENUNGGU_REVIEW;
+        if (newTeacherStatus === JournalStatus.DISETUJUI && newMentorStatus === JournalStatus.DISETUJUI) {
+            overallStatus = JournalStatus.DISETUJUI;
+        }
+        else if (newTeacherStatus === JournalStatus.PERLU_REVISI || newMentorStatus === JournalStatus.PERLU_REVISI) {
+            overallStatus = JournalStatus.PERLU_REVISI;
+        }
+        else {
+            overallStatus = JournalStatus.MENUNGGU_REVIEW;
+        }
         const updated = await prisma.dailyJournal.update({
             where: { id: Number(id) },
-            data: { status },
+            data: {
+                status: overallStatus,
+                teacherStatus: newTeacherStatus,
+                mentorStatus: newMentorStatus,
+            },
         });
         // Add review comment if provided
         if (comment && req.user) {
@@ -276,15 +426,15 @@ export const reviewJournal = async (req, res) => {
         await prisma.notification.create({
             data: {
                 userId: journal.student.userId,
-                title: status === JournalStatus.DISETUJUI ? 'Jurnal Disetujui' : 'Jurnal Perlu Revisi',
-                message: `Jurnal tanggal ${journal.date.toISOString().split('T')[0]} telah ${status === JournalStatus.DISETUJUI ? 'disetujui' : 'diminta revisi'} oleh ${req.user?.name}.`,
-                type: status === JournalStatus.DISETUJUI ? 'SUCCESS' : 'WARNING',
+                title: reviewStatus === JournalStatus.DISETUJUI ? `Jurnal Disetujui ${reviewerTitle}` : `Jurnal Perlu Revisi (${reviewerTitle})`,
+                message: `Jurnal tanggal ${journal.date.toISOString().split('T')[0]} telah ${reviewStatus === JournalStatus.DISETUJUI ? 'disetujui' : 'diminta revisi'} oleh ${reviewerTitle} (${req.user?.name}).`,
+                type: reviewStatus === JournalStatus.DISETUJUI ? 'SUCCESS' : 'WARNING',
                 link: `/siswa/jurnal`,
             },
         });
         res.json({
             success: true,
-            message: `Status jurnal berhasil diubah menjadi ${status}.`,
+            message: `Status review jurnal berhasil diperbarui oleh ${reviewerTitle}.`,
             data: updated,
         });
     }
@@ -319,5 +469,79 @@ export const addJournalComment = async (req, res) => {
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal menambahkan komentar.', error: error.message });
+    }
+};
+// Delete journal attachment file and database record
+export const deleteJournalAttachment = async (req, res) => {
+    try {
+        const { attachmentId } = req.params;
+        const attachment = await prisma.journalAttachment.findUnique({
+            where: { id: Number(attachmentId) },
+            include: {
+                journal: true,
+            },
+        });
+        if (!attachment) {
+            res.status(404).json({ success: false, message: 'Lampiran tidak ditemukan.' });
+            return;
+        }
+        // Check ownership if student
+        if (req.user?.role === Role.STUDENT && attachment.journal.studentId !== req.user.studentId) {
+            res.status(403).json({ success: false, message: 'Anda tidak berhak menghapus lampiran ini.' });
+            return;
+        }
+        // Delete file from disk if it exists
+        if (attachment.filePath) {
+            const fullPath = path.join(process.cwd(), 'public', attachment.filePath.startsWith('/') ? attachment.filePath.substring(1) : attachment.filePath);
+            if (fs.existsSync(fullPath)) {
+                fs.unlinkSync(fullPath);
+            }
+        }
+        await prisma.journalAttachment.delete({
+            where: { id: Number(attachmentId) },
+        });
+        res.json({ success: true, message: 'Lampiran berhasil dihapus.' });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal menghapus lampiran.', error: error.message });
+    }
+};
+// Delete daily journal
+export const deleteJournal = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const journal = await prisma.dailyJournal.findUnique({
+            where: { id: Number(id) },
+            include: {
+                attachments: true,
+            },
+        });
+        if (!journal) {
+            res.status(404).json({ success: false, message: 'Jurnal tidak ditemukan.' });
+            return;
+        }
+        // Check ownership if student
+        if (req.user?.role === Role.STUDENT && journal.studentId !== req.user.studentId) {
+            res.status(403).json({ success: false, message: 'Anda tidak berhak menghapus jurnal ini.' });
+            return;
+        }
+        // Delete attachment files from disk
+        if (journal.attachments && journal.attachments.length > 0) {
+            for (const att of journal.attachments) {
+                if (att.filePath) {
+                    const fullPath = path.join(process.cwd(), 'public', att.filePath.startsWith('/') ? att.filePath.substring(1) : att.filePath);
+                    if (fs.existsSync(fullPath)) {
+                        fs.unlinkSync(fullPath);
+                    }
+                }
+            }
+        }
+        await prisma.dailyJournal.delete({
+            where: { id: Number(id) },
+        });
+        res.json({ success: true, message: 'Jurnal berhasil dihapus.' });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal menghapus jurnal.', error: error.message });
     }
 };

@@ -142,6 +142,10 @@ export const updateProfile = async (req, res) => {
         if (phone)
             updateData.phone = phone;
         if (newPassword) {
+            if (currentUser.role === 'STUDENT' || req.user.role === 'STUDENT') {
+                res.status(403).json({ success: false, message: 'Siswa tidak diizinkan mengubah kata sandi secara mandiri. Silakan hubungi Super Admin.' });
+                return;
+            }
             if (!oldPassword) {
                 res.status(400).json({ success: false, message: 'Password lama wajib disertakan untuk mengganti password.' });
                 return;

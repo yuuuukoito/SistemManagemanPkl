@@ -27,6 +27,39 @@ const getStudentPlacement = async (studentId) => {
     }
     return placement;
 };
+// Helper function to reliably fetch today's attendance record for a student
+const getTodayAttendanceRecord = async (studentId) => {
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    let record = await prisma.attendance.findFirst({
+        where: {
+            studentId,
+            date: {
+                gte: startOfDay,
+                lte: endOfDay,
+            },
+        },
+        orderBy: { id: 'desc' },
+    });
+    if (!record) {
+        const latest = await prisma.attendance.findFirst({
+            where: { studentId },
+            orderBy: { id: 'desc' },
+        });
+        if (latest) {
+            const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const recDate = new Date(latest.date);
+            const recYMD = `${recDate.getFullYear()}-${String(recDate.getMonth() + 1).padStart(2, '0')}-${String(recDate.getDate()).padStart(2, '0')}`;
+            const createdDate = new Date(latest.createdAt);
+            const createdYMD = `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}-${String(createdDate.getDate()).padStart(2, '0')}`;
+            if (todayYMD === recYMD || todayYMD === createdYMD) {
+                record = latest;
+            }
+        }
+    }
+    return record;
+};
 // Get today's attendance status for student
 export const getTodayAttendance = async (req, res) => {
     try {
@@ -34,14 +67,7 @@ export const getTodayAttendance = async (req, res) => {
             res.status(400).json({ success: false, message: 'Hanya siswa yang dapat mengakses kehadiran pribadi.' });
             return;
         }
-        const { dateObj } = getTodayDateObj();
-        const attendance = await prisma.attendance.findFirst({
-            where: {
-                studentId: req.user.studentId,
-                date: dateObj,
-            },
-            orderBy: { id: 'desc' },
-        });
+        const attendance = await getTodayAttendanceRecord(req.user.studentId);
         res.json({ success: true, data: attendance });
     }
     catch (error) {
@@ -62,14 +88,15 @@ export const checkIn = async (req, res) => {
             return;
         }
         const { dateObj, now } = getTodayDateObj();
-        let existing = await prisma.attendance.findFirst({
-            where: {
-                studentId: req.user.studentId,
-                date: dateObj,
-            },
-        });
+        const existing = await getTodayAttendanceRecord(req.user.studentId);
+        // Rule 1: If student already submitted leave (IZIN/SAKIT) today, block check-in
+        if (existing && (existing.status === AttendanceStatus.IZIN || existing.status === AttendanceStatus.SAKIT)) {
+            res.status(400).json({ success: false, message: 'Anda telah mengajukan izin/sakit hari ini, tidak dapat melakukan absen masuk.' });
+            return;
+        }
+        // Rule 2: If student already checked in today, block repeated check-in
         if (existing && existing.checkInTime) {
-            res.status(400).json({ success: false, message: 'Anda sudah melakukan absen masuk hari ini.' });
+            res.status(400).json({ success: false, message: 'Anda sudah melakukan absen masuk hari ini, tidak dapat absen masuk kembali.' });
             return;
         }
         // Fetch late tolerance: check company schedule first, then system settings, fallback to '08:15'
@@ -91,47 +118,26 @@ export const checkIn = async (req, res) => {
                 where: { id: existing.id },
                 data: {
                     checkInTime: now,
-                    status: existing.status === 'HADIR' ? status : existing.status,
-                    notes: notes || existing.notes,
+                    status,
+                    notes: notes || existing.notes || 'Absen Masuk Web PKL',
                     latitude: latitude ? parseFloat(latitude) : existing.latitude,
                     longitude: longitude ? parseFloat(longitude) : existing.longitude,
                 },
             });
         }
         else {
-            try {
-                record = await prisma.attendance.create({
-                    data: {
-                        placementId: placement.id,
-                        studentId: req.user.studentId,
-                        date: dateObj,
-                        checkInTime: now,
-                        status,
-                        notes: notes || 'Absen Masuk Web PKL',
-                        latitude: latitude ? parseFloat(latitude) : null,
-                        longitude: longitude ? parseFloat(longitude) : null,
-                    },
-                });
-            }
-            catch (createErr) {
-                const latestRow = await prisma.attendance.findFirst({
-                    where: { studentId: req.user.studentId },
-                    orderBy: { id: 'desc' },
-                });
-                if (latestRow) {
-                    record = await prisma.attendance.update({
-                        where: { id: latestRow.id },
-                        data: {
-                            checkInTime: now,
-                            status,
-                            notes: notes || latestRow.notes,
-                        },
-                    });
-                }
-                else {
-                    throw createErr;
-                }
-            }
+            record = await prisma.attendance.create({
+                data: {
+                    placementId: placement.id,
+                    studentId: req.user.studentId,
+                    date: dateObj,
+                    checkInTime: now,
+                    status,
+                    notes: notes || 'Absen Masuk Web PKL',
+                    latitude: latitude ? parseFloat(latitude) : null,
+                    longitude: longitude ? parseFloat(longitude) : null,
+                },
+            });
         }
         res.json({
             success: true,
@@ -156,69 +162,28 @@ export const checkOut = async (req, res) => {
             res.status(400).json({ success: false, message: 'Anda belum memiliki penempatan PKL aktif.' });
             return;
         }
-        const { dateObj, now } = getTodayDateObj();
-        let attendance = await prisma.attendance.findFirst({
-            where: {
-                studentId: req.user.studentId,
-                date: dateObj,
-            },
-        });
-        if (!attendance) {
-            const latest = await prisma.attendance.findFirst({
-                where: { studentId: req.user.studentId },
-                orderBy: { id: 'desc' },
-            });
-            if (latest) {
-                const todayYMD = now.toISOString().split('T')[0];
-                const rowYMD = new Date(latest.date).toISOString().split('T')[0];
-                const createdYMD = new Date(latest.createdAt).toISOString().split('T')[0];
-                if (todayYMD === rowYMD || createdYMD === todayYMD) {
-                    attendance = latest;
-                }
-            }
+        const { now } = getTodayDateObj();
+        // Check-out is strictly only opened starting from 11:00 AM (pukul 11)
+        if (now.getHours() < 11) {
+            res.status(400).json({ success: false, message: 'Absen pulang hanya dapat dilakukan mulai pukul 11:00 WIB.' });
+            return;
         }
-        if (attendance && attendance.checkOutTime) {
+        const attendance = await getTodayAttendanceRecord(req.user.studentId);
+        // Absen pulang requires student to have checked in first and not be on IZIN/SAKIT
+        if (!attendance || !attendance.checkInTime || attendance.status === AttendanceStatus.IZIN || attendance.status === AttendanceStatus.SAKIT) {
+            res.status(400).json({ success: false, message: 'Anda belum melakukan absen masuk hari ini. Absen pulang hanya dapat dilakukan setelah absen masuk.' });
+            return;
+        }
+        if (attendance.checkOutTime) {
             res.status(400).json({ success: false, message: 'Anda sudah melakukan absen pulang hari ini.' });
             return;
         }
-        let updated;
-        if (attendance) {
-            updated = await prisma.attendance.update({
-                where: { id: attendance.id },
-                data: {
-                    checkOutTime: now,
-                },
-            });
-        }
-        else {
-            try {
-                updated = await prisma.attendance.create({
-                    data: {
-                        placementId: placement.id,
-                        studentId: req.user.studentId,
-                        date: dateObj,
-                        checkOutTime: now,
-                        status: AttendanceStatus.HADIR,
-                        notes: 'Absen Pulang Web PKL',
-                    },
-                });
-            }
-            catch (createErr) {
-                const latestRow = await prisma.attendance.findFirst({
-                    where: { studentId: req.user.studentId },
-                    orderBy: { id: 'desc' },
-                });
-                if (latestRow) {
-                    updated = await prisma.attendance.update({
-                        where: { id: latestRow.id },
-                        data: { checkOutTime: now },
-                    });
-                }
-                else {
-                    throw createErr;
-                }
-            }
-        }
+        const updated = await prisma.attendance.update({
+            where: { id: attendance.id },
+            data: {
+                checkOutTime: now,
+            },
+        });
         res.json({
             success: true,
             message: 'Absen pulang berhasil dicatat.',
@@ -249,13 +214,26 @@ export const submitLeave = async (req, res) => {
             return;
         }
         const { dateObj } = getTodayDateObj(date);
+        const todayYMD = new Date().toISOString().split('T')[0];
+        const targetYMD = dateObj.toISOString().split('T')[0];
+        let existing;
+        if (todayYMD === targetYMD) {
+            existing = await getTodayAttendanceRecord(req.user.studentId);
+        }
+        else {
+            existing = await prisma.attendance.findFirst({
+                where: {
+                    studentId: req.user.studentId,
+                    date: dateObj,
+                },
+            });
+        }
+        // Rule: If student has ALREADY checked in today, block leave submission!
+        if (existing && (existing.checkInTime || existing.status === AttendanceStatus.HADIR || existing.status === AttendanceStatus.TERLAMBAT)) {
+            res.status(400).json({ success: false, message: 'Anda telah melakukan absen masuk hari ini, tidak dapat mengajukan izin/sakit.' });
+            return;
+        }
         const attachmentPath = file ? `/uploads/${file.filename}` : null;
-        let existing = await prisma.attendance.findFirst({
-            where: {
-                studentId: req.user.studentId,
-                date: dateObj,
-            },
-        });
         let record;
         if (existing) {
             record = await prisma.attendance.update({
@@ -268,37 +246,16 @@ export const submitLeave = async (req, res) => {
             });
         }
         else {
-            try {
-                record = await prisma.attendance.create({
-                    data: {
-                        placementId: placement.id,
-                        studentId: req.user.studentId,
-                        date: dateObj,
-                        status: status,
-                        notes: notes || `Pengajuan ${status}`,
-                        attachment: attachmentPath,
-                    },
-                });
-            }
-            catch (createErr) {
-                const latestRow = await prisma.attendance.findFirst({
-                    where: { studentId: req.user.studentId },
-                    orderBy: { id: 'desc' },
-                });
-                if (latestRow) {
-                    record = await prisma.attendance.update({
-                        where: { id: latestRow.id },
-                        data: {
-                            status: status,
-                            notes: notes || `Pengajuan ${status}`,
-                            ...(attachmentPath && { attachment: attachmentPath }),
-                        },
-                    });
-                }
-                else {
-                    throw createErr;
-                }
-            }
+            record = await prisma.attendance.create({
+                data: {
+                    placementId: placement.id,
+                    studentId: req.user.studentId,
+                    date: dateObj,
+                    status: status,
+                    notes: notes || `Pengajuan ${status}`,
+                    attachment: attachmentPath,
+                },
+            });
         }
         res.json({
             success: true,
