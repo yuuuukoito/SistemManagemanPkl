@@ -62,6 +62,7 @@ export const getDashboardStats = async (req, res) => {
             const placement = await prisma.placement.findFirst({
                 where: { studentId, status: 'BERJALAN' },
                 include: {
+                    student: { include: { user: true } },
                     company: true,
                     period: true,
                     teacher: { include: { user: true } },
@@ -112,8 +113,15 @@ export const getDashboardStats = async (req, res) => {
         }
         // 3. Teacher Dashboard Stats
         if (role === Role.TEACHER && teacherId) {
+            const placementWhere = {
+                OR: [
+                    { teacherId },
+                    { teacherId: null },
+                ],
+                status: 'BERJALAN',
+            };
             const myStudents = await prisma.placement.findMany({
-                where: { teacherId, status: 'BERJALAN' },
+                where: placementWhere,
                 include: {
                     student: { include: { user: true } },
                     company: true,
@@ -128,7 +136,7 @@ export const getDashboardStats = async (req, res) => {
             });
             const pendingJournals = await prisma.dailyJournal.findMany({
                 where: {
-                    placement: { teacherId },
+                    placement: placementWhere,
                     status: JournalStatus.MENUNGGU_REVIEW,
                 },
                 include: {
@@ -161,10 +169,22 @@ export const getDashboardStats = async (req, res) => {
         }
         // 4. Company Supervisor Dashboard Stats
         if (role === Role.COMPANY_SUPERVISOR && companySupervisorId) {
+            const supervisor = await prisma.companySupervisor.findUnique({
+                where: { id: companySupervisorId },
+            });
+            const supervisorCompanyId = supervisor?.companyId;
+            const placementCondition = {
+                OR: [
+                    { companySupervisorId },
+                    ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
+                ],
+                status: 'BERJALAN',
+            };
             const myInterns = await prisma.placement.findMany({
-                where: { companySupervisorId, status: 'BERJALAN' },
+                where: placementCondition,
                 include: {
                     student: { include: { user: true } },
+                    company: true,
                     period: true,
                     teacher: { include: { user: true } },
                     _count: {
@@ -177,7 +197,7 @@ export const getDashboardStats = async (req, res) => {
             });
             const pendingJournals = await prisma.dailyJournal.findMany({
                 where: {
-                    placement: { companySupervisorId },
+                    placement: placementCondition,
                     status: JournalStatus.MENUNGGU_REVIEW,
                 },
                 include: {

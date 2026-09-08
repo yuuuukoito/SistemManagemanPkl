@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { api, getApiBaseUrl } from '@/lib/api';
 import { FileText, Download, Printer, Search, Loader2, Award, CheckCircle2, FileSpreadsheet } from 'lucide-react';
 
 export default function AdminLaporanPage() {
@@ -35,7 +35,7 @@ export default function AdminLaporanPage() {
 
   const handleDownloadPdf = (placementId: number) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+    const apiUrl = getApiBaseUrl();
     window.open(`${apiUrl}/reports/pdf/${placementId}${token ? `?token=${token}` : ''}`, '_blank');
   };
 

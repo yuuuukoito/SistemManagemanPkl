@@ -6,6 +6,8 @@ import {
   updateJournal,
   reviewJournal,
   addJournalComment,
+  deleteJournalAttachment,
+  deleteJournal,
 } from '../controllers/journalController.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
@@ -21,5 +23,7 @@ router.post('/', upload.array('attachments', 5), createJournal);
 router.put('/:id', upload.array('attachments', 5), updateJournal);
 router.patch('/:id/review', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL, Role.TEACHER, Role.COMPANY_SUPERVISOR]), reviewJournal);
 router.post('/:id/comments', addJournalComment);
+router.delete('/attachments/:attachmentId', deleteJournalAttachment);
+router.delete('/:id', deleteJournal);
 
 export default router;

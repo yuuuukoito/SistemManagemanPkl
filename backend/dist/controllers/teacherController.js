@@ -99,7 +99,12 @@ export const createTeacher = async (req, res) => {
             },
             include: { user: true },
         });
-        res.status(201).json({ success: true, message: 'Data guru pembimbing berhasil ditambahkan.', data: teacher });
+        // Auto-link any existing unassigned placements to this teacher
+        await prisma.placement.updateMany({
+            where: { teacherId: null },
+            data: { teacherId: teacher.id },
+        });
+        res.status(201).json({ success: true, message: 'Data guru pembimbing berhasil ditambahkan dan dihubungkan ke penempatan siswa.', data: teacher });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal menambahkan guru.', error: error.message });
@@ -152,5 +157,97 @@ export const deleteTeacher = async (req, res) => {
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal menghapus data guru.', error: error.message });
+    }
+};
+export const bulkImportTeachers = async (req, res) => {
+    try {
+        const { items } = req.body;
+        if (!Array.isArray(items) || items.length === 0) {
+            res.status(400).json({ success: false, message: 'Data guru tidak boleh kosong.' });
+            return;
+        }
+        const defaultPasswordHash = await bcrypt.hash('guru123', 10);
+        let successCount = 0;
+        let skippedCount = 0;
+        const errors = [];
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            const nip = String(item.nip || '').trim();
+            const name = String(item.name || '').trim();
+            const email = String(item.email || `${nip || 'guru' + i}@guru.smk.sch.id`).trim().toLowerCase();
+            const contact = String(item.contact || '').trim();
+            const position = String(item.position || 'Guru Pembimbing').trim();
+            if (!nip || !name) {
+                skippedCount++;
+                errors.push(`Baris ${i + 1}: Nama dan NIP wajib diisi.`);
+                continue;
+            }
+            const existingUser = await prisma.user.findFirst({
+                where: { OR: [{ email }, { username: nip }] },
+            });
+            const existingTeacher = await prisma.teacher.findUnique({ where: { nip } });
+            if (existingUser || existingTeacher) {
+                skippedCount++;
+                errors.push(`Baris ${i + 1} (${name}): NIP/Email ${nip} sudah ada.`);
+                continue;
+            }
+            try {
+                const user = await prisma.user.create({
+                    data: {
+                        name,
+                        email,
+                        username: nip,
+                        password: defaultPasswordHash,
+                        role: Role.TEACHER,
+                        phone: contact,
+                    },
+                });
+                await prisma.teacher.create({
+                    data: {
+                        userId: user.id,
+                        nip,
+                        contact,
+                        position,
+                    },
+                });
+                successCount++;
+            }
+            catch (err) {
+                skippedCount++;
+                errors.push(`Baris ${i + 1} (${name}): ${err.message}`);
+            }
+        }
+        res.status(201).json({
+            success: true,
+            message: `Proses import selesai: ${successCount} berhasil dimasukkan, ${skippedCount} dilewati.`,
+            data: { successCount, skippedCount, errors },
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memproses import guru.', error: error.message });
+    }
+};
+export const bulkDeleteTeachers = async (req, res) => {
+    try {
+        const { ids } = req.body;
+        if (!Array.isArray(ids) || ids.length === 0) {
+            res.status(400).json({ success: false, message: 'Daftar ID guru wajib diisi.' });
+            return;
+        }
+        const teachers = await prisma.teacher.findMany({
+            where: { id: { in: ids.map(Number) } },
+            select: { userId: true },
+        });
+        const userIds = teachers.map((t) => t.userId);
+        await prisma.user.deleteMany({
+            where: { id: { in: userIds } },
+        });
+        res.json({
+            success: true,
+            message: `Berhasil menghapus ${userIds.length} data guru.`,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal menghapus data guru massal.', error: error.message });
     }
 };

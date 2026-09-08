@@ -24,6 +24,7 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterRole, setFilterRole] = useState('');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   
   // Reset Password Modal
   const [showResetModal, setShowResetModal] = useState(false);
@@ -74,7 +75,15 @@ export default function AdminUsersPage() {
 
   const handleOpenReset = (u: any) => {
     setSelectedUser(u);
-    setNewPassword('admin123');
+    const defaultPassword =
+      u.role === 'STUDENT'
+        ? 'siswa123'
+        : u.role === 'TEACHER'
+        ? 'guru123'
+        : u.role === 'COMPANY_SUPERVISOR'
+        ? 'dudi123'
+        : 'admin123';
+    setNewPassword(defaultPassword);
     setShowResetModal(true);
   };
 
@@ -86,11 +95,24 @@ export default function AdminUsersPage() {
     const res = await api.put(`/users/${selectedUser.id}/reset-password`, { newPassword });
     if (res.success) {
       setShowResetModal(false);
-      alert(`Password untuk ${selectedUser.name} berhasil direset.`);
+      alert(res.message || `Password untuk ${selectedUser.name} berhasil direset.`);
     } else {
       alert(res.message || 'Gagal mereset password.');
     }
     setSubmittingReset(false);
+  };
+
+  const handleOpenAdd = () => {
+    setFormData({
+      name: '',
+      email: '',
+      username: '',
+      password: 'admin123',
+      role: 'ADMIN_PKL',
+      phone: '',
+    });
+    setMessage('');
+    setShowAddModal(true);
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -145,10 +167,10 @@ export default function AdminUsersPage() {
             </p>
           </div>
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={handleOpenAdd}
             className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Tambah Akun Administrator
+            <Plus className="w-4 h-4" /> Tambah Akun Pengguna / Admin
           </button>
         </div>
 
@@ -177,6 +199,15 @@ export default function AdminUsersPage() {
               <option value="TEACHER">Guru Pembimbing</option>
               <option value="COMPANY_SUPERVISOR">Mentor DUDI</option>
               <option value="STUDENT">Siswa PKL</option>
+            </select>
+
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
+              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-bold text-slate-700 cursor-pointer"
+            >
+              <option value="asc">Urutkan: A - Z</option>
+              <option value="desc">Urutkan: Z - A</option>
             </select>
           </div>
         </div>
@@ -210,7 +241,13 @@ export default function AdminUsersPage() {
                     </td>
                   </tr>
                 ) : (
-                  users.map((u) => (
+                  [...users]
+                    .sort((a, b) => {
+                      const nameA = (a.name || '').toLowerCase();
+                      const nameB = (b.name || '').toLowerCase();
+                      return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+                    })
+                    .map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/80 transition">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
@@ -278,8 +315,22 @@ export default function AdminUsersPage() {
                 </button>
               </div>
 
-              <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900 text-xs">
-                Anda sedang mereset kata sandi untuk akun: <b>{selectedUser.name}</b> ({selectedUser.email}).
+              <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900 text-xs space-y-1">
+                <div>
+                  Anda sedang mereset kata sandi untuk akun: <b>{selectedUser.name}</b> ({selectedUser.email}).
+                </div>
+                <div className="text-[11px] text-amber-800">
+                  Password bawaan role <b>{selectedUser.role}</b> adalah{' '}
+                  <code className="bg-amber-100 px-1.5 py-0.5 rounded font-mono font-bold">
+                    {selectedUser.role === 'STUDENT'
+                      ? 'siswa123'
+                      : selectedUser.role === 'TEACHER'
+                      ? 'guru123'
+                      : selectedUser.role === 'COMPANY_SUPERVISOR'
+                      ? 'dudi123'
+                      : 'admin123'}
+                  </code>
+                </div>
               </div>
 
               <form onSubmit={handleResetSubmit} className="space-y-3">
@@ -374,25 +425,34 @@ export default function AdminUsersPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Password Awal</label>
                     <input
-                      type="password"
+                      type="text"
                       required
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                      placeholder="Minimal 6 karakter"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-mono"
+                      placeholder="Default sesuai role"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Peran (Role)</label>
                     <select
                       value={formData.role}
-                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                      onChange={(e) => {
+                        const selectedRole = e.target.value;
+                        const defaultPass = selectedRole === 'STUDENT' ? 'siswa123' :
+                                            selectedRole === 'TEACHER' ? 'guru123' :
+                                            selectedRole === 'COMPANY_SUPERVISOR' ? 'dudi123' : 'admin123';
+                        setFormData({ ...formData, role: selectedRole, password: defaultPass });
+                      }}
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-bold"
                     >
                       <option value="ADMIN_PKL">Admin PKL</option>
                       <option value="SUPER_ADMIN">Super Admin</option>
+                      <option value="TEACHER">Guru Pembimbing</option>
+                      <option value="STUDENT">Siswa</option>
+                      <option value="COMPANY_SUPERVISOR">Mentor DUDI</option>
                     </select>
                   </div>
                 </div>

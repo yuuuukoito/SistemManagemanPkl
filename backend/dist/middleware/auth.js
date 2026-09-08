@@ -2,12 +2,18 @@ import jwt from 'jsonwebtoken';
 import prisma from '../config/prisma.js';
 export const authenticate = async (req, res, next) => {
     try {
+        let token;
         const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            token = authHeader.split(' ')[1];
+        }
+        else if (req.query.token) {
+            token = String(req.query.token);
+        }
+        if (!token) {
             res.status(401).json({ success: false, message: 'Akses ditolak. Token autentikasi tidak ditemukan.' });
             return;
         }
-        const token = authHeader.split(' ')[1];
         const secret = process.env.JWT_SECRET || 'supersecretkey_sistem_manajemen_pkl_rpl_2026';
         const decoded = jwt.verify(token, secret);
         const user = await prisma.user.findUnique({

@@ -44,11 +44,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(res.data);
       } else {
         localStorage.removeItem('token');
+        document.cookie = 'token=; path=/; max-age=0;';
         setToken(null);
         setUser(null);
       }
     } catch {
       localStorage.removeItem('token');
+      document.cookie = 'token=; path=/; max-age=0;';
       setToken(null);
       setUser(null);
     } finally {
@@ -72,6 +74,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (res.success && res.data) {
         const { token: receivedToken, user: userData } = res.data;
         localStorage.setItem('token', receivedToken);
+        document.cookie = `token=${receivedToken}; path=/; max-age=604800; SameSite=Lax`;
         setToken(receivedToken);
         setUser(userData);
         setLoading(false);
@@ -100,6 +103,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     localStorage.removeItem('token');
+    document.cookie = 'token=; path=/; max-age=0;';
     setToken(null);
     setUser(null);
     window.location.href = '/login';

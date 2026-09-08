@@ -1,32 +1,22 @@
-'use client';
-
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { serverApi } from '@/lib/serverApi';
+import { SiswaRecentJournalsClient } from './SiswaRecentJournalsClient';
 import {
   CalendarCheck,
   BookOpen,
   Building2,
   GraduationCap,
-  Award,
   CheckCircle2,
   Clock,
   ArrowRight,
   AlertCircle,
 } from 'lucide-react';
 
-export default function SiswaDashboardPage() {
-  const [stats, setStats] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api.get('/dashboard/stats').then((res) => {
-      if (res.success) {
-        setStats(res.data);
-      }
-      setLoading(false);
-    });
-  }, []);
+export default async function SiswaDashboardPage() {
+  // Fetch stats directly on the Node.js server before rendering HTML (SSR)
+  const res = await serverApi.get('/dashboard/stats');
+  const stats = res.success ? res.data : null;
 
   const placement = stats?.placement;
   const todayAttendance = stats?.todayAttendance;
@@ -165,49 +155,8 @@ export default function SiswaDashboardPage() {
           </div>
         </div>
 
-        {/* Recent Journals List */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-slate-800">Riwayat Jurnal Harian Anda</h2>
-            <a href="/siswa/jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
-              Lihat Semua &rarr;
-            </a>
-          </div>
-
-          <div className="space-y-3">
-            {stats?.recentJournals && stats.recentJournals.length > 0 ? (
-              stats.recentJournals.map((j: any) => (
-                <div key={j.id} className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-800">{j.activityTitle}</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        j.status === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
-                        j.status === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {j.status}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{j.activityDesc}</p>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      {new Date(j.date).toLocaleDateString('id-ID', { dateStyle: 'full' })}
-                    </p>
-                  </div>
-
-                  {j.comments && j.comments.length > 0 && (
-                    <div className="text-right shrink-0">
-                      <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
-                        {j.comments.length} Catatan Pembimbing
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ))
-            ) : (
-              <p className="text-xs text-slate-400 py-4 text-center">Belum ada jurnal yang diunggah.</p>
-            )}
-          </div>
-        </div>
+        {/* Recent Journals List (Interactive Client Component) */}
+        <SiswaRecentJournalsClient journals={stats?.recentJournals || []} />
       </div>
     </DashboardLayout>
   );

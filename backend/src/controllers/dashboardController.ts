@@ -68,16 +68,72 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
 
     // 2. Student Dashboard Stats
     if (role === Role.STUDENT && studentId) {
-      const placement = await prisma.placement.findFirst({
-        where: { studentId, status: 'BERJALAN' },
+      let placement = await prisma.placement.findFirst({
+        where: { studentId, status: { in: ['BERJALAN', 'DISETUJUI', 'PENGAJUAN'] } },
         include: {
           student: { include: { user: true } },
-          company: true,
+          company: {
+            include: {
+              supervisors: { include: { user: true } },
+            },
+          },
           period: true,
           teacher: { include: { user: true } },
           companySupervisor: { include: { user: true } },
         },
+        orderBy: { createdAt: 'desc' },
       });
+
+      if (!placement) {
+        placement = await prisma.placement.findFirst({
+          where: { studentId },
+          include: {
+            student: { include: { user: true } },
+            company: {
+              include: {
+                supervisors: { include: { user: true } },
+              },
+            },
+            period: true,
+            teacher: { include: { user: true } },
+            companySupervisor: { include: { user: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+      }
+
+      if (placement) {
+        // Dynamic fallback & auto-linking if teacher is null on placement
+        if (!placement.teacher) {
+          const defaultTeacher = await prisma.teacher.findFirst({
+            include: { user: true },
+            orderBy: { id: 'asc' },
+          });
+          if (defaultTeacher) {
+            (placement as any).teacher = defaultTeacher;
+            await prisma.placement.update({
+              where: { id: placement.id },
+              data: { teacherId: defaultTeacher.id },
+            }).catch(() => {});
+          }
+        }
+
+        // Dynamic fallback & auto-linking if companySupervisor is null on placement
+        if (!placement.companySupervisor) {
+          const supervisor = await prisma.companySupervisor.findFirst({
+            where: { companyId: placement.companyId },
+            include: { user: true },
+            orderBy: { id: 'asc' },
+          });
+          if (supervisor) {
+            (placement as any).companySupervisor = supervisor;
+            await prisma.placement.update({
+              where: { id: placement.id },
+              data: { companySupervisorId: supervisor.id },
+            }).catch(() => {});
+          }
+        }
+      }
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -129,8 +185,16 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
 
     // 3. Teacher Dashboard Stats
     if (role === Role.TEACHER && teacherId) {
+      const placementWhere: any = {
+        OR: [
+          { teacherId },
+          { teacherId: null },
+        ],
+        status: { in: ['BERJALAN', 'DISETUJUI', 'PENGAJUAN'] },
+      };
+
       const myStudents = await prisma.placement.findMany({
-        where: { teacherId, status: 'BERJALAN' },
+        where: placementWhere,
         include: {
           student: { include: { user: true } },
           company: true,
@@ -144,14 +208,16 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         },
       });
 
+      // Fetch journals requiring teacher review (only MENUNGGU_REVIEW status for teacher)
       const pendingJournals = await prisma.dailyJournal.findMany({
         where: {
-          placement: { teacherId },
-          status: JournalStatus.MENUNGGU_REVIEW,
+          placement: placementWhere,
+          teacherStatus: JournalStatus.MENUNGGU_REVIEW,
         },
         include: {
           student: { include: { user: true } },
           placement: { include: { company: true } },
+          comments: { include: { user: true } },
         },
         orderBy: { date: 'desc' },
         take: 10,
@@ -182,8 +248,22 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
 
     // 4. Company Supervisor Dashboard Stats
     if (role === Role.COMPANY_SUPERVISOR && companySupervisorId) {
+      const supervisor = await prisma.companySupervisor.findUnique({
+        where: { id: companySupervisorId },
+      });
+
+      const supervisorCompanyId = supervisor?.companyId;
+
+      const placementCondition: any = {
+        OR: [
+          { companySupervisorId },
+          ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
+        ],
+        status: 'BERJALAN',
+      };
+
       const myInterns = await prisma.placement.findMany({
-        where: { companySupervisorId, status: 'BERJALAN' },
+        where: placementCondition,
         include: {
           student: { include: { user: true } },
           company: true,
@@ -200,8 +280,8 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
 
       const pendingJournals = await prisma.dailyJournal.findMany({
         where: {
-          placement: { companySupervisorId },
-          status: JournalStatus.MENUNGGU_REVIEW,
+          placement: placementCondition,
+          mentorStatus: JournalStatus.MENUNGGU_REVIEW,
         },
         include: {
           student: { include: { user: true } },

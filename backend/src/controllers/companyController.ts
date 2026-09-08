@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import prisma from '../config/prisma.js';
 import { Role } from '@prisma/client';
+import { AuthRequest } from '../middleware/auth.js';
 
 export const getAllCompanies = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -73,7 +74,7 @@ export const getCompanyById = async (req: Request, res: Response): Promise<void>
 
 export const createCompany = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, address, sector, picName, contact, email, quota, statusCooperation } = req.body;
+    const { name, address, sector, picName, contact, email, quota, statusCooperation, checkInTime, lateTolerance, checkOutTime } = req.body;
 
     if (!name || !address || !sector || !picName || !contact || !email) {
       res.status(400).json({ success: false, message: 'Semua field wajib diisi.' });
@@ -90,6 +91,9 @@ export const createCompany = async (req: Request, res: Response): Promise<void> 
         email,
         quota: Number(quota) || 5,
         statusCooperation: statusCooperation || 'AKTIF',
+        checkInTime: checkInTime || '08:00',
+        lateTolerance: lateTolerance || '08:15',
+        checkOutTime: checkOutTime || '16:00',
       },
     });
 
@@ -102,25 +106,39 @@ export const createCompany = async (req: Request, res: Response): Promise<void> 
 export const updateCompany = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { name, address, sector, picName, contact, email, quota, statusCooperation } = req.body;
+    const authReq = req as AuthRequest;
+    const { name, address, sector, picName, contact, email, quota, statusCooperation, checkInTime, lateTolerance, checkOutTime } = req.body;
+
+    if (authReq.user?.role === Role.COMPANY_SUPERVISOR) {
+      const supervisor = await prisma.companySupervisor.findUnique({
+        where: { id: authReq.user.companySupervisorId },
+      });
+      if (!supervisor || supervisor.companyId !== Number(id)) {
+        res.status(403).json({ success: false, message: 'Anda hanya dapat mengubah jam kerja perusahaan tempat Anda bertugas.' });
+        return;
+      }
+    }
 
     const company = await prisma.company.update({
       where: { id: Number(id) },
       data: {
-        name,
-        address,
-        sector,
-        picName,
-        contact,
-        email,
-        quota: Number(quota),
-        statusCooperation,
+        ...(name && { name }),
+        ...(address && { address }),
+        ...(sector && { sector }),
+        ...(picName && { picName }),
+        ...(contact && { contact }),
+        ...(email && { email }),
+        ...(quota !== undefined && { quota: Number(quota) }),
+        ...(statusCooperation && { statusCooperation }),
+        ...(checkInTime && { checkInTime }),
+        ...(lateTolerance && { lateTolerance }),
+        ...(checkOutTime && { checkOutTime }),
       },
     });
 
-    res.json({ success: true, message: 'Data perusahaan berhasil diperbarui.', data: company });
+    res.json({ success: true, message: 'Perusahaan berhasil diperbarui.', data: company });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: 'Gagal memperbarui data perusahaan.', error: error.message });
+    res.status(500).json({ success: false, message: 'Gagal memperbarui perusahaan.', error: error.message });
   }
 };
 
@@ -168,8 +186,101 @@ export const createCompanySupervisor = async (req: Request, res: Response): Prom
       include: { user: true, company: true },
     });
 
-    res.status(201).json({ success: true, message: 'Pembimbing Industri berhasil ditambahkan.', data: supervisor });
+    // Auto-link any existing unassigned placements at this company to this new mentor
+    await prisma.placement.updateMany({
+      where: {
+        companyId: Number(companyId),
+        companySupervisorId: null,
+      },
+      data: {
+        companySupervisorId: supervisor.id,
+      },
+    });
+
+    res.status(201).json({ success: true, message: 'Pembimbing Industri berhasil ditambahkan dan dihubungkan ke penempatan siswa.', data: supervisor });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Gagal menambahkan pembimbing industri.', error: error.message });
+  }
+};
+
+export const bulkImportCompanies = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ success: false, message: 'Data perusahaan tidak boleh kosong.' });
+      return;
+    }
+
+    let successCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const name = String(item.name || '').trim();
+      const address = String(item.address || '-').trim();
+      const sector = String(item.sector || 'Teknologi Informasi').trim();
+      const picName = String(item.picName || 'HRD / Manager').trim();
+      const contact = String(item.contact || '-').trim();
+      const email = String(item.email || `info@${name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'company'}.com`).trim().toLowerCase();
+      const quota = Number(item.quota) || 5;
+
+      if (!name) {
+        skippedCount++;
+        errors.push(`Baris ${i + 1}: Nama Perusahaan wajib diisi.`);
+        continue;
+      }
+
+      try {
+        await prisma.company.create({
+          data: {
+            name,
+            address,
+            sector,
+            picName,
+            contact,
+            email,
+            quota,
+            statusCooperation: 'AKTIF',
+          },
+        });
+
+        successCount++;
+      } catch (err: any) {
+        skippedCount++;
+        errors.push(`Baris ${i + 1} (${name}): ${err.message}`);
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Proses import selesai: ${successCount} berhasil dimasukkan, ${skippedCount} dilewati.`,
+      data: { successCount, skippedCount, errors },
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal memproses import perusahaan.', error: error.message });
+  }
+};
+
+export const bulkDeleteCompanies = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ success: false, message: 'Daftar ID perusahaan wajib diisi.' });
+      return;
+    }
+
+    const companyIds = ids.map(Number);
+
+    await prisma.company.deleteMany({
+      where: { id: { in: companyIds } },
+    });
+
+    res.json({
+      success: true,
+      message: `Berhasil menghapus ${companyIds.length} perusahaan.`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal menghapus perusahaan massal. Pastikan tidak ada penempatan aktif yang terkait.', error: error.message });
   }
 };

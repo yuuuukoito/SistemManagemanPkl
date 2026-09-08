@@ -128,6 +128,9 @@ model Company {
   email             String
   quota             Int      @default(5)
   statusCooperation String   @default("AKTIF")
+  checkInTime       String?  @default("08:00")
+  lateTolerance     String?  @default("08:15")
+  checkOutTime      String?  @default("16:00")
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -232,6 +235,8 @@ model DailyJournal {
   results       String?         @db.Text
   obstacles     String?         @db.Text
   status        JournalStatus   @default(MENUNGGU_REVIEW)
+  teacherStatus JournalStatus   @default(MENUNGGU_REVIEW)
+  mentorStatus  JournalStatus   @default(MENUNGGU_REVIEW)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -346,4 +351,13 @@ model Notification {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+model SystemSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
 }

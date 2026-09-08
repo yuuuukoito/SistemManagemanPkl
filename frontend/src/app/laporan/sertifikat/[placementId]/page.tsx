@@ -13,9 +13,12 @@ export default function SertifikatPklPage({ params }: { params: Promise<{ placem
 
   useEffect(() => {
     api.get(`/assessments/placement/${placementId}`).then((res) => {
-      if (res.success && res.data) {
+      if (res?.success && res.data) {
         setData(res.data);
       }
+    }).catch((err) => {
+      console.error('Failed to fetch assessment:', err);
+    }).finally(() => {
       setLoading(false);
     });
   }, [placementId]);

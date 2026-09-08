@@ -11,9 +11,12 @@ export default function KartuPesertaPage() {
 
   useEffect(() => {
     api.get('/dashboard/stats').then((res) => {
-      if (res.success) {
+      if (res?.success) {
         setData(res.data);
       }
+    }).catch((err) => {
+      console.error('Failed to fetch stats:', err);
+    }).finally(() => {
       setLoading(false);
     });
   }, []);

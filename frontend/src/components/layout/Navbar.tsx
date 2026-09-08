@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
-import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X } from 'lucide-react';
+import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X, Trash2 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -28,6 +28,12 @@ export const Navbar: React.FC = () => {
 
   const handleMarkAllRead = async () => {
     await api.patch('/notifications/all/read', {});
+    loadNotifications();
+  };
+
+  const handleDeleteNotif = async (id: number | 'all', e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    await api.delete(`/notifications/${id}`);
     loadNotifications();
   };
 
@@ -59,7 +65,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-6 bg-white/95 backdrop-blur border-b border-slate-200 transition-all">
+    <header className="h-16 shrink-0 flex items-center justify-between px-6 bg-white/95 backdrop-blur border-b border-slate-200 z-30 transition-all">
       <div className="flex items-center gap-3">
         <a href="/" className="flex items-center gap-2.5">
           <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white font-bold text-lg shadow-md shadow-indigo-200">
@@ -105,14 +111,26 @@ export const Navbar: React.FC = () => {
                     </span>
                   )}
                 </div>
-                {unreadCount > 0 && (
-                  <button
-                    onClick={handleMarkAllRead}
-                    className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <CheckCheck className="w-3.5 h-3.5" /> Tandai Dibaca
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={handleMarkAllRead}
+                      className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-1 cursor-pointer"
+                      title="Tandai semua notifikasi sudah dibaca"
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" /> Dibaca
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      onClick={(e) => handleDeleteNotif('all', e)}
+                      className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer ml-1"
+                      title="Hapus semua notifikasi"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Hapus Semua
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
@@ -123,20 +141,30 @@ export const Navbar: React.FC = () => {
                     <div
                       key={n.id}
                       onClick={() => handleNotificationClick(n)}
-                      className={`p-3 text-xs transition cursor-pointer hover:bg-slate-50 ${
+                      className={`p-3 text-xs transition cursor-pointer hover:bg-slate-50 flex items-start justify-between gap-2 group ${
                         !n.isRead ? 'bg-indigo-50/40 font-semibold' : 'text-slate-600'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-bold text-slate-800 text-xs">{n.title}</span>
-                        {!n.isRead && (
-                          <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1"></span>
-                        )}
+                      <div className="flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-800 text-xs">{n.title}</span>
+                          {!n.isRead && (
+                            <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{n.message}</p>
+                        <span className="text-[9px] text-slate-400 mt-1 block">
+                          {new Date(n.createdAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
+                        </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{n.message}</p>
-                      <span className="text-[9px] text-slate-400 mt-1 block">
-                        {new Date(n.createdAt).toLocaleDateString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteNotif(n.id, e)}
+                        className="text-slate-400 hover:text-rose-600 p-1 hover:bg-rose-50 rounded-lg transition shrink-0 cursor-pointer"
+                        title="Hapus notifikasi ini"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   ))
                 )}

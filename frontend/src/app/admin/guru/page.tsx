@@ -3,13 +3,15 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
-import { Search, Plus, Trash2, Edit, GraduationCap, X, Loader2, Phone, Mail } from 'lucide-react';
+import { Search, Plus, Trash2, Edit, GraduationCap, X, Loader2, Phone, Mail, FileSpreadsheet } from 'lucide-react';
+import { CsvImportModal } from '@/components/common/CsvImportModal';
 
 export default function AdminGuruPage() {
   const [teachers, setTeachers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -22,6 +24,22 @@ export default function AdminGuruPage() {
     position: 'Guru Produktif RPL',
     contact: '',
   });
+
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (confirm(`Apakah Anda yakin ingin menghapus ${selectedIds.length} data guru yang dipilih?`)) {
+      const res = await api.post('/teachers/bulk-delete', { ids: selectedIds });
+      if (res.success) {
+        setSelectedIds([]);
+        loadTeachers();
+      } else {
+        alert(res.message || 'Gagal menghapus data guru massal.');
+      }
+    }
+  };
 
   const loadTeachers = async () => {
     setLoading(true);
@@ -109,16 +127,24 @@ export default function AdminGuruPage() {
               Kelola daftar guru pembimbing yang bertanggung jawab melakukan monitoring dan review jurnal siswa di DUDI.
             </p>
           </div>
-          <button
-            onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Tambah Guru Pembimbing
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> Import Massal (CSV)
+            </button>
+            <button
+              onClick={handleOpenAdd}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Tambah Guru Pembimbing
+            </button>
+          </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        {/* Search Bar & Sort */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
           <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -129,7 +155,42 @@ export default function AdminGuruPage() {
               className="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition"
             />
           </form>
+
+          <select
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
+            className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-bold text-slate-700 cursor-pointer"
+          >
+            <option value="asc">Urutkan: A - Z</option>
+            <option value="desc">Urutkan: Z - A</option>
+          </select>
         </div>
+
+        {/* Selected Action Bar */}
+        {selectedIds.length > 0 && (
+          <div className="bg-indigo-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="flex items-center gap-2 text-xs font-bold pl-2">
+              <span className="w-6 h-6 rounded-full bg-indigo-500 text-white flex items-center justify-center text-[11px] font-black">
+                {selectedIds.length}
+              </span>
+              <span>Guru Pembimbing Terpilih</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setSelectedIds([])}
+                className="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Batal Pilihan
+              </button>
+              <button
+                onClick={handleBulkDelete}
+                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Hapus {selectedIds.length} Guru Terpilih
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Teachers Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -137,6 +198,20 @@ export default function AdminGuruPage() {
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[11px] border-b border-slate-200">
                 <tr>
+                  <th className="px-4 py-3.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      checked={teachers.length > 0 && selectedIds.length === teachers.length}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedIds(teachers.map((t) => t.id));
+                        } else {
+                          setSelectedIds([]);
+                        }
+                      }}
+                    />
+                  </th>
                   <th className="px-6 py-3.5">Nama Guru Pembimbing</th>
                   <th className="px-6 py-3.5">NIP</th>
                   <th className="px-6 py-3.5">Jabatan / Kompetensi</th>
@@ -148,20 +223,38 @@ export default function AdminGuruPage() {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
                       <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
                       Memuat data guru...
                     </td>
                   </tr>
                 ) : teachers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
-                      Tidak ada data guru pembimbing yang ditemukan.
+                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
+                      Tidak ada data guru yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  teachers.map((t) => (
-                    <tr key={t.id} className="hover:bg-slate-50/80 transition">
+                  [...teachers]
+                    .sort((a, b) => {
+                      const nameA = (a.user?.name || '').toLowerCase();
+                      const nameB = (b.user?.name || '').toLowerCase();
+                      return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+                    })
+                    .map((t) => (
+                    <tr key={t.id} className={`transition ${selectedIds.includes(t.id) ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
+                      <td className="px-4 py-4 text-center">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          checked={selectedIds.includes(t.id)}
+                          onChange={() => {
+                            setSelectedIds((prev) =>
+                              prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id]
+                            );
+                          }}
+                        />
+                      </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
@@ -303,6 +396,41 @@ export default function AdminGuruPage() {
             </div>
           </div>
         )}
+
+        <CsvImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          title="Import Massal Data Guru Pembimbing"
+          entityName="Guru Pembimbing"
+          fields={[
+            { key: 'name', label: 'Nama Lengkap Guru', required: true },
+            { key: 'nip', label: 'NIP', required: true },
+            { key: 'email', label: 'Email' },
+            { key: 'position', label: 'Jabatan / Matpel' },
+            { key: 'contact', label: 'No HP' },
+          ]}
+          sampleData={[
+            {
+              name: 'Drs. Supriyadi, M.Pd.',
+              nip: '197501012005011001',
+              email: 'supriyadi@guru.smk.sch.id',
+              position: 'Guru Produktif RPL',
+              contact: '081234567891',
+            },
+            {
+              name: 'Endang Rahayu, S.Kom.',
+              nip: '198203152009022003',
+              email: 'endang@guru.smk.sch.id',
+              position: 'Koordinator Pembimbing PKL',
+              contact: '081298765433',
+            },
+          ]}
+          onImport={(items) => api.post('/teachers/bulk-import', { items })}
+          onSuccess={() => {
+            setShowImportModal(false);
+            loadTeachers();
+          }}
+        />
       </div>
     </DashboardLayout>
   );

@@ -56,3 +56,33 @@ export const markAsRead = async (req: AuthRequest, res: Response): Promise<void>
     res.status(500).json({ success: false, message: 'Gagal memperbarui status notifikasi.', error: error.message });
   }
 };
+
+export const deleteNotification = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Tidak terautentikasi.' });
+      return;
+    }
+
+    const { id } = req.params;
+
+    if (id === 'all') {
+      await prisma.notification.deleteMany({
+        where: { userId: req.user.id },
+      });
+      res.json({ success: true, message: 'Semua notifikasi berhasil dihapus.' });
+      return;
+    }
+
+    await prisma.notification.deleteMany({
+      where: {
+        id: Number(id),
+        userId: req.user.id,
+      },
+    });
+
+    res.json({ success: true, message: 'Notifikasi berhasil dihapus.' });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal menghapus notifikasi.', error: error.message });
+  }
+};

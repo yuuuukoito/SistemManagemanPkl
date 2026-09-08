@@ -192,3 +192,117 @@ export const deleteStudent = async (req: Request, res: Response): Promise<void> 
     res.status(500).json({ success: false, message: 'Gagal menghapus data siswa.', error: error.message });
   }
 };
+
+export const bulkImportStudents = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || items.length === 0) {
+      res.status(400).json({ success: false, message: 'Data siswa tidak boleh kosong.' });
+      return;
+    }
+
+    const defaultPasswordHash = await bcrypt.hash('siswa123', 10);
+    let successCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const nis = String(item.nis || '').trim();
+      const name = String(item.name || '').trim();
+      const nisn = String(item.nisn || nis).trim();
+      const email = String(item.email || `${nis}@siswa.smk.sch.id`).trim().toLowerCase();
+      const className = String(item.className || 'XII RPL 1').trim();
+      const major = String(item.major || 'Rekayasa Perangkat Lunak').trim();
+      const contact = String(item.contact || '').trim();
+      const address = String(item.address || '').trim();
+
+      if (!nis || !name) {
+        skippedCount++;
+        errors.push(`Baris ${i + 1}: Nama dan NIS wajib diisi.`);
+        continue;
+      }
+
+      // Check duplicate
+      const existingUser = await prisma.user.findFirst({
+        where: { OR: [{ email }, { username: nis }] },
+      });
+      const existingStudent = await prisma.student.findFirst({
+        where: { OR: [{ nis }, { nisn }] },
+      });
+
+      if (existingUser || existingStudent) {
+        skippedCount++;
+        errors.push(`Baris ${i + 1} (${name}): NIS/Email ${nis} sudah ada.`);
+        continue;
+      }
+
+      try {
+        const user = await prisma.user.create({
+          data: {
+            name,
+            email,
+            username: nis,
+            password: defaultPasswordHash,
+            role: Role.STUDENT,
+            phone: contact,
+          },
+        });
+
+        await prisma.student.create({
+          data: {
+            userId: user.id,
+            nis,
+            nisn,
+            className,
+            major,
+            contact,
+            address,
+            status: 'AKTIF',
+          },
+        });
+
+        successCount++;
+      } catch (err: any) {
+        skippedCount++;
+        errors.push(`Baris ${i + 1} (${name}): ${err.message}`);
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `Proses import selesai: ${successCount} berhasil dimasukkan, ${skippedCount} dilewati.`,
+      data: { successCount, skippedCount, errors },
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal memproses import data siswa.', error: error.message });
+  }
+};
+
+export const bulkDeleteStudents = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ success: false, message: 'Daftar ID siswa wajib diisi.' });
+      return;
+    }
+
+    const students = await prisma.student.findMany({
+      where: { id: { in: ids.map(Number) } },
+      select: { userId: true },
+    });
+
+    const userIds = students.map((s) => s.userId);
+
+    await prisma.user.deleteMany({
+      where: { id: { in: userIds } },
+    });
+
+    res.json({
+      success: true,
+      message: `Berhasil menghapus ${userIds.length} data siswa.`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal menghapus data siswa massal.', error: error.message });
+  }
+};

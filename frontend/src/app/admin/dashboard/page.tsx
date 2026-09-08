@@ -1,42 +1,29 @@
-'use client';
-
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { serverApi } from '@/lib/serverApi';
+import { AdminRecentJournalsClient } from './AdminRecentJournalsClient';
 import {
   Users,
   GraduationCap,
   Building2,
   Layers,
-  Clock,
   CheckCircle2,
-  AlertCircle,
   FileText,
   TrendingUp,
-  ArrowUpRight,
-  PieChart,
   BarChart3,
-  CalendarCheck,
 } from 'lucide-react';
 
-export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<any>(null);
-  const [companies, setCompanies] = useState<any[]>([]);
-  const [attendanceSummary, setAttendanceSummary] = useState<any>({ hadir: 18, terlambat: 3, izin: 2, sakit: 1, alpa: 0 });
-  const [loading, setLoading] = useState(true);
+export default async function AdminDashboardPage() {
+  // SSR Data Fetching directly on Node.js server Next.js
+  const [resStats, resComp, resAtt] = await Promise.all([
+    serverApi.get('/dashboard/stats'),
+    serverApi.get('/companies'),
+    serverApi.get('/attendance/list'),
+  ]);
 
-  useEffect(() => {
-    Promise.all([
-      api.get('/dashboard/stats'),
-      api.get('/companies'),
-      api.get('/attendance/list'),
-    ]).then(([resStats, resComp, resAtt]) => {
-      if (resStats.success) setStats(resStats.data);
-      if (resComp.success && resComp.data) setCompanies(resComp.data);
-      if (resAtt.success && resAtt.summary) setAttendanceSummary(resAtt.summary);
-      setLoading(false);
-    });
-  }, []);
+  const stats = resStats?.success ? resStats.data : null;
+  const companies = resComp?.success && resComp.data ? resComp.data : [];
+  const attendanceSummary = resAtt?.success && resAtt.summary ? resAtt.summary : { hadir: 18, terlambat: 3, izin: 2, sakit: 1, alpa: 0 };
 
   const overview = stats?.overview || {};
   const totalAtt = (attendanceSummary.hadir || 0) + (attendanceSummary.terlambat || 0) + (attendanceSummary.izin || 0) + (attendanceSummary.sakit || 0) + (attendanceSummary.alpa || 0) || 1;
@@ -83,7 +70,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-800 mt-2">
-              {loading ? '...' : overview.totalStudents || 0}
+              {overview.totalStudents || 0}
             </div>
             <div className="flex items-center gap-1 text-[11px] text-emerald-600 mt-1 font-semibold">
               <CheckCircle2 className="w-3 h-3" /> Data aktif terdata
@@ -98,7 +85,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-800 mt-2">
-              {loading ? '...' : overview.totalTeachers || 0}
+              {overview.totalTeachers || 0}
             </div>
             <div className="text-[11px] text-slate-500 mt-1 font-medium">
               Siap memonitor lapangan
@@ -113,7 +100,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-800 mt-2">
-              {loading ? '...' : overview.totalCompanies || 0}
+              {overview.totalCompanies || 0}
             </div>
             <div className="text-[11px] text-slate-500 mt-1 font-medium">
               Perusahaan mitra aktif
@@ -128,7 +115,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-800 mt-2">
-              {loading ? '...' : overview.activePlacements || 0}
+              {overview.activePlacements || 0}
             </div>
             <div className="flex items-center gap-1 text-[11px] text-indigo-600 mt-1 font-semibold">
               <TrendingUp className="w-3 h-3" /> Penempatan aktif
@@ -184,7 +171,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="space-y-3">
-              {companies.map((c) => {
+              {companies.map((c: any) => {
                 const filled = c.placements?.length || 0;
                 const quota = c.quota || 5;
                 const pct = Math.min(100, Math.round((filled / quota) * 100));
@@ -234,30 +221,8 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Recent Journals */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-slate-800">Aktivitas Jurnal Siswa</h2>
-              <span className="text-xs font-medium text-slate-500">5 Terakhir</span>
-            </div>
-            <div className="space-y-3">
-              {stats?.recentJournals?.map((j: any) => (
-                <div key={j.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">{j.student.user.name}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      j.status === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
-                      j.status === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                    }`}>
-                      {j.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium mt-1">{j.activityTitle}</p>
-                  <p className="text-[10px] text-slate-400 mt-1">{new Date(j.date).toLocaleDateString('id-ID', { dateStyle: 'medium' })}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Recent Journals (Interactive Client Component) */}
+          <AdminRecentJournalsClient journals={stats?.recentJournals || []} />
         </div>
       </div>
     </DashboardLayout>

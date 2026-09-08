@@ -21,6 +21,7 @@ import {
   CreditCard,
   UserCog,
   Settings,
+  Clock,
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -38,6 +39,7 @@ export const Sidebar: React.FC = () => {
       { label: 'Perusahaan (DUDI)', href: '/admin/perusahaan', icon: <Building2 className="w-4 h-4" /> },
       { label: 'Periode PKL', href: '/admin/periode', icon: <Calendar className="w-4 h-4" /> },
       { label: 'Penempatan Siswa', href: '/admin/penempatan', icon: <Layers className="w-4 h-4" /> },
+      { label: 'Jadwal Presensi', href: '/admin/pengaturan', icon: <Clock className="w-4 h-4" /> },
       { label: 'Rekap & Laporan', href: '/admin/laporan', icon: <FileText className="w-4 h-4" /> },
       { label: 'Manajemen Akun User', href: '/admin/users', icon: <UserCog className="w-4 h-4" /> },
     ];
@@ -51,6 +53,7 @@ export const Sidebar: React.FC = () => {
   } else if (role === 'TEACHER') {
     navItems = [
       { label: 'Dashboard Guru', href: '/guru/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Rekap Absensi Siswa', href: '/guru/absensi', icon: <CalendarCheck className="w-4 h-4" /> },
       { label: 'Review Jurnal Siswa', href: '/guru/review-jurnal', icon: <FileCheck2 className="w-4 h-4" /> },
       { label: 'Catatan Monitoring', href: '/guru/monitoring', icon: <ClipboardList className="w-4 h-4" /> },
       { label: 'Penilaian Sekolah', href: '/guru/penilaian', icon: <Award className="w-4 h-4" /> },
@@ -58,12 +61,14 @@ export const Sidebar: React.FC = () => {
   } else if (role === 'COMPANY_SUPERVISOR') {
     navItems = [
       { label: 'Dashboard Industri', href: '/industri/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Rekap Absensi Siswa', href: '/industri/absensi', icon: <CalendarCheck className="w-4 h-4" /> },
+      { label: 'Jurnal Harian Siswa', href: '/industri/jurnal', icon: <BookOpen className="w-4 h-4" /> },
       { label: 'Validasi & Penilaian', href: '/industri/penilaian', icon: <Award className="w-4 h-4" /> },
     ];
   }
 
   return (
-    <aside className="w-64 bg-slate-900 text-slate-300 min-h-[calc(100vh-4rem)] flex flex-col justify-between p-4 border-r border-slate-800">
+    <aside className="w-64 shrink-0 h-full overflow-y-auto bg-slate-900 text-slate-300 flex flex-col justify-between p-4 border-r border-slate-800">
       <div>
         <div className="px-3 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
           Menu Navigasi

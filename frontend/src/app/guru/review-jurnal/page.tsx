@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { api, getBackendBaseUrl } from '@/lib/api';
 import {
   FileCheck2,
   CheckCircle2,
@@ -131,18 +131,24 @@ export default function GuruReviewJurnalPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                      j.status === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
-                      j.status === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                      (j.teacherStatus || j.status) === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
+                      (j.teacherStatus || j.status) === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
                     }`}>
-                      {j.status}
+                      Guru: {j.teacherStatus || j.status}
+                    </span>
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                      (j.mentorStatus || j.status) === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
+                      (j.mentorStatus || j.status) === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      Mentor: {j.mentorStatus || j.status}
                     </span>
                     <button
                       onClick={() => handleOpenReview(j)}
                       className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition cursor-pointer"
                     >
-                      Beri Penilaian / Review
+                      Beri Review Guru
                     </button>
                   </div>
                 </div>
@@ -168,11 +174,11 @@ export default function GuruReviewJurnalPage() {
                       {j.attachments.map((att: any) => (
                         <a
                           key={att.id}
-                          href={`http://localhost:5000${att.filePath}`}
+                          href={`${getBackendBaseUrl()}${att.filePath}`}
                           target="_blank"
                           className="border border-slate-200 rounded-lg overflow-hidden"
                         >
-                          <img src={`http://localhost:5000${att.filePath}`} alt="Lampiran" className="w-16 h-16 object-cover" />
+                          <img src={`${getBackendBaseUrl()}${att.filePath}`} alt="Lampiran" className="w-16 h-16 object-cover" />
                         </a>
                       ))}
                     </div>

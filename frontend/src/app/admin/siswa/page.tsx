@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
-import { Search, Plus, Trash2, Edit, CheckCircle2, User, Phone, MapPin, X, Loader2 } from 'lucide-react';
+import { Search, Plus, Trash2, Edit, CheckCircle2, User, Phone, MapPin, X, Loader2, FileSpreadsheet } from 'lucide-react';
+import { CsvImportModal } from '@/components/common/CsvImportModal';
 
 export default function AdminSiswaPage() {
   const [students, setStudents] = useState<any[]>([]);
@@ -28,6 +29,23 @@ export default function AdminSiswaPage() {
     address: '',
     status: 'AKTIF',
   });
+
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (confirm(`Apakah Anda yakin ingin menghapus ${selectedIds.length} data siswa yang dipilih?`)) {
+      const res = await api.post('/students/bulk-delete', { ids: selectedIds });
+      if (res.success) {
+        setSelectedIds([]);
+        loadStudents();
+      } else {
+        alert(res.message || 'Gagal menghapus data siswa massal.');
+      }
+    }
+  };
 
   const loadStudents = async () => {
     setLoading(true);
@@ -127,12 +145,20 @@ export default function AdminSiswaPage() {
               Kelola data identitas siswa, kelas, NIS/NISN, serta riwayat penempatan industri.
             </p>
           </div>
-          <button
-            onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Tambah Siswa Baru
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowImportModal(true)}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> Import Massal (CSV)
+            </button>
+            <button
+              onClick={handleOpenAdd}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Tambah Siswa Baru
+            </button>
+          </div>
         </div>
 
         {/* Filter & Search Bar */}
@@ -158,8 +184,43 @@ export default function AdminSiswaPage() {
               <option value="XII RPL 1">XII RPL 1</option>
               <option value="XII RPL 2">XII RPL 2</option>
             </select>
+
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
+              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-bold text-slate-700 cursor-pointer"
+            >
+              <option value="asc">Urutkan: A - Z</option>
+              <option value="desc">Urutkan: Z - A</option>
+            </select>
           </div>
         </div>
+
+        {/* Selected Action Bar */}
+        {selectedIds.length > 0 && (
+          <div className="bg-indigo-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="flex items-center gap-2 text-xs font-bold pl-2">
+              <span className="w-6 h-6 rounded-full bg-indigo-500 text-white flex items-center justify-center text-[11px] font-black">
+                {selectedIds.length}
+              </span>
+              <span>Siswa Terpilih</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setSelectedIds([])}
+                className="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Batal Pilihan
+              </button>
+              <button
+                onClick={handleBulkDelete}
+                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Hapus {selectedIds.length} Siswa Terpilih
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Students Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -167,6 +228,20 @@ export default function AdminSiswaPage() {
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[11px] border-b border-slate-200">
                 <tr>
+                  <th className="px-4 py-3.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      checked={students.length > 0 && selectedIds.length === students.length}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedIds(students.map((s) => s.id));
+                        } else {
+                          setSelectedIds([]);
+                        }
+                      }}
+                    />
+                  </th>
                   <th className="px-6 py-3.5">Identitas Siswa</th>
                   <th className="px-6 py-3.5">NIS / NISN</th>
                   <th className="px-6 py-3.5">Kelas & Jurusan</th>
@@ -178,22 +253,40 @@ export default function AdminSiswaPage() {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
                       <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
                       Memuat data siswa...
                     </td>
                   </tr>
                 ) : students.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
                       Tidak ada data siswa yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  students.map((s) => {
+                  [...students]
+                    .sort((a, b) => {
+                      const nameA = (a.user?.name || '').toLowerCase();
+                      const nameB = (b.user?.name || '').toLowerCase();
+                      return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+                    })
+                    .map((s) => {
                     const activePlacement = s.placements?.find((p: any) => p.status === 'BERJALAN');
                     return (
-                      <tr key={s.id} className="hover:bg-slate-50/80 transition">
+                      <tr key={s.id} className={`transition ${selectedIds.includes(s.id) ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
+                        <td className="px-4 py-4 text-center">
+                          <input
+                            type="checkbox"
+                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                            checked={selectedIds.includes(s.id)}
+                            onChange={() => {
+                              setSelectedIds((prev) =>
+                                prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id]
+                              );
+                            }}
+                          />
+                        </td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
@@ -384,6 +477,50 @@ export default function AdminSiswaPage() {
             </div>
           </div>
         )}
+
+        <CsvImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          title="Import Massal Data Siswa PKL"
+          entityName="Siswa"
+          fields={[
+            { key: 'name', label: 'Nama Lengkap', required: true },
+            { key: 'nis', label: 'NIS', required: true },
+            { key: 'nisn', label: 'NISN' },
+            { key: 'email', label: 'Email' },
+            { key: 'className', label: 'Kelas' },
+            { key: 'major', label: 'Jurusan' },
+            { key: 'contact', label: 'No HP' },
+            { key: 'address', label: 'Alamat' },
+          ]}
+          sampleData={[
+            {
+              name: 'Ahmad Fauzi',
+              nis: '21001',
+              nisn: '0051234567',
+              email: 'ahmad@siswa.smk.sch.id',
+              className: 'XII RPL 1',
+              major: 'Rekayasa Perangkat Lunak',
+              contact: '081234567890',
+              address: 'Jl. Merdeka No. 10',
+            },
+            {
+              name: 'Siti Nurhaliza',
+              nis: '21002',
+              nisn: '0051234568',
+              email: 'siti@siswa.smk.sch.id',
+              className: 'XII RPL 1',
+              major: 'Rekayasa Perangkat Lunak',
+              contact: '081298765432',
+              address: 'Jl. Pemuda No. 45',
+            },
+          ]}
+          onImport={(items) => api.post('/students/bulk-import', { items })}
+          onSuccess={() => {
+            setShowImportModal(false);
+            loadStudents();
+          }}
+        />
       </div>
     </DashboardLayout>
   );

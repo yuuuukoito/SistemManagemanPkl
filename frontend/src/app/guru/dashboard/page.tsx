@@ -1,32 +1,17 @@
-'use client';
-
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { serverApi } from '@/lib/serverApi';
+import { GuruPendingJournalsClient } from './GuruPendingJournalsClient';
 import {
   Users,
   FileCheck2,
   ClipboardList,
-  Award,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  Building2,
 } from 'lucide-react';
 
-export default function GuruDashboardPage() {
-  const [stats, setStats] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api.get('/dashboard/stats').then((res) => {
-      if (res.success) {
-        setStats(res.data);
-      }
-      setLoading(false);
-    });
-  }, []);
+export default async function GuruDashboardPage() {
+  // SSR Data Fetching directly on Node.js server Next.js
+  const res = await serverApi.get('/dashboard/stats');
+  const stats = res.success ? res.data : null;
 
   const students = stats?.students || [];
   const pendingJournals = stats?.pendingJournals || [];
@@ -54,7 +39,7 @@ export default function GuruDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-800 mt-2">
-              {loading ? '...' : stats?.totalMentored || 0}
+              {stats?.totalMentored || 0}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">Siswa aktif di DUDI</p>
           </div>
@@ -67,7 +52,7 @@ export default function GuruDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-amber-600 mt-2">
-              {loading ? '...' : stats?.pendingReviewCount || 0}
+              {stats?.pendingReviewCount || 0}
             </div>
             <p className="text-[11px] text-amber-700 mt-1">Jurnal perlu diverifikasi</p>
           </div>
@@ -80,7 +65,7 @@ export default function GuruDashboardPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-800 mt-2">
-              {loading ? '...' : recentMonitorings.length}
+              {recentMonitorings.length}
             </div>
             <p className="text-[11px] text-emerald-600 mt-1">Kunjungan tercatat</p>
           </div>
@@ -88,41 +73,8 @@ export default function GuruDashboardPage() {
 
         {/* Action Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Pending Journals for Review */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-slate-800">Jurnal Siswa Menunggu Verifikasi</h2>
-              <a href="/guru/review-jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
-                Review Semua &rarr;
-              </a>
-            </div>
-
-            <div className="space-y-3">
-              {pendingJournals.length === 0 ? (
-                <p className="text-xs text-slate-400 py-6 text-center">
-                  Tidak ada jurnal yang menunggu review saat ini.
-                </p>
-              ) : (
-                pendingJournals.map((j: any) => (
-                  <div key={j.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-xs text-slate-800">{j.student.user.name}</div>
-                      <div className="text-xs text-slate-600 font-medium mt-0.5">{j.activityTitle}</div>
-                      <div className="text-[10px] text-slate-400 mt-1">
-                        {new Date(j.date).toLocaleDateString('id-ID', { dateStyle: 'medium' })}
-                      </div>
-                    </div>
-                    <a
-                      href="/guru/review-jurnal"
-                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition"
-                    >
-                      Review
-                    </a>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+          {/* Pending Journals for Review (Interactive Client Component) */}
+          <GuruPendingJournalsClient pendingJournals={pendingJournals} />
 
           {/* List of Mentored Students */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">

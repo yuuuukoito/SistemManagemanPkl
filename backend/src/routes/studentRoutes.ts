@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAllStudents, getStudentById, createStudent, updateStudent, deleteStudent } from '../controllers/studentController.js';
+import { getAllStudents, getStudentById, createStudent, updateStudent, deleteStudent, bulkImportStudents, bulkDeleteStudents } from '../controllers/studentController.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { Role } from '@prisma/client';
 
@@ -11,6 +11,8 @@ router.get('/', getAllStudents);
 router.get('/:id', getStudentById);
 
 router.post('/', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL]), createStudent);
+router.post('/bulk-import', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL]), bulkImportStudents);
+router.post('/bulk-delete', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL]), bulkDeleteStudents);
 router.put('/:id', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL]), updateStudent);
 router.delete('/:id', authorize([Role.SUPER_ADMIN, Role.ADMIN_PKL]), deleteStudent);
 

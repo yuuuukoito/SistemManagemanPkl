@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { api, getBackendBaseUrl } from '@/lib/api';
 import {
   CalendarCheck,
   Clock,
@@ -13,6 +13,8 @@ import {
   Loader2,
   Calendar,
   X,
+  Eye,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function SiswaAbsensiPage() {
@@ -32,6 +34,12 @@ export default function SiswaAbsensiPage() {
   const [leaveNotes, setLeaveNotes] = useState('');
   const [leaveFile, setLeaveFile] = useState<File | null>(null);
 
+  // Detail modal state
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [selectedDetail, setSelectedDetail] = useState<any>(null);
+
+  const [settings, setSettings] = useState<any>({ checkInTime: '08:00', lateTolerance: '08:15', checkOutTime: '16:00' });
+
   // Clock timer
   useEffect(() => {
     const updateTime = () => {
@@ -46,15 +54,19 @@ export default function SiswaAbsensiPage() {
 
   const loadAttendanceData = async () => {
     setLoading(true);
-    const [resToday, resList] = await Promise.all([
+    const [resToday, resList, resSettings] = await Promise.all([
       api.get('/attendance/today'),
       api.get('/attendance/list'),
+      api.get('/settings'),
     ]);
 
     if (resToday.success) setTodayAttendance(resToday.data);
     if (resList.success && resList.data) {
       setAttendanceList(resList.data);
       setSummary(resList.summary || {});
+    }
+    if (resSettings?.success && resSettings?.data) {
+      setSettings(resSettings.data);
     }
     setLoading(false);
   };
@@ -67,7 +79,6 @@ export default function SiswaAbsensiPage() {
     setSubmitting(true);
     setMessage(null);
 
-    // Get optional geolocation
     let lat: number | null = null;
     let long: number | null = null;
     if (navigator.geolocation) {
@@ -116,6 +127,14 @@ export default function SiswaAbsensiPage() {
     setSubmitting(true);
     setMessage(null);
 
+    const todayYMD = new Date().toISOString().split('T')[0];
+    if (leaveDate === todayYMD && todayAttendance && (todayAttendance.checkInTime || ['HADIR', 'TERLAMBAT'].includes(todayAttendance.status))) {
+      setMessage({ type: 'error', text: 'Anda telah melakukan absen masuk hari ini, tidak dapat mengajukan izin/sakit.' });
+      setSubmitting(false);
+      setShowLeaveModal(false);
+      return;
+    }
+
     const formData = new FormData();
     formData.append('date', leaveDate);
     formData.append('status', leaveStatus);
@@ -135,9 +154,14 @@ export default function SiswaAbsensiPage() {
     setSubmitting(false);
   };
 
+  const openDetailModal = (item: any) => {
+    setSelectedDetail(item);
+    setShowDetailModal(true);
+  };
+
   return (
     <DashboardLayout allowedRoles={['STUDENT']}>
-      <div className="space-y-6">
+      <div className="space-y-6 max-w-6xl">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Presensi & Absensi Web PKL</h1>
           <p className="text-xs text-slate-500 mt-1">
@@ -154,28 +178,41 @@ export default function SiswaAbsensiPage() {
           </div>
         )}
 
-        {/* Live Clock & Action Card */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold mb-3">
-              <Clock className="w-3.5 h-3.5" /> Waktu Server Realtime
+        {/* Realtime Clock & Action Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Clock Widget */}
+          <div className="lg:col-span-2 bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-pink-500/10 p-6 rounded-2xl border border-indigo-100 flex flex-col justify-between shadow-sm">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-bold mb-3">
+                <Clock className="w-3.5 h-3.5" /> Waktu Server Realtime
+              </div>
+              <div suppressHydrationWarning className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 font-mono">
+                {currentTime || '--:--:--'}
+              </div>
+              <p suppressHydrationWarning className="text-xs font-semibold text-slate-500 mt-1">
+                {currentDate || 'Memuat tanggal...'}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-2">
+                Jam Masuk Standar: <b>{settings.checkInTime || '08:00'} WIB</b> (Batas Keterlambatan: <b>{settings.lateTolerance || '08:15'} WIB</b> • Jam Pulang: <b>{settings.checkOutTime || '16:00'} WIB</b>).
+              </p>
             </div>
-            <div suppressHydrationWarning className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 font-mono">
-              {currentTime || '--:--:--'}
-            </div>
-            <p suppressHydrationWarning className="text-xs font-semibold text-slate-500 mt-1">
-              {currentDate || 'Memuat tanggal...'}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Jam Masuk Standar: <b>08:00 WIB</b> (Toleransi keterlambatan s/d 08:15 WIB).
-            </p>
           </div>
 
           {/* Action Buttons */}
           <div className="space-y-3 bg-slate-50 p-6 rounded-2xl border border-slate-100">
-            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-              Status Presensi Hari Ini
-            </h3>
+            <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
+              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Status Presensi Hari Ini
+              </h3>
+              {todayAttendance && (
+                <button
+                  onClick={() => openDetailModal(todayAttendance)}
+                  className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-1"
+                >
+                  <Eye className="w-3 h-3" /> Detail
+                </button>
+              )}
+            </div>
 
             {todayAttendance ? (
               <div className="space-y-2 mb-4">
@@ -207,35 +244,77 @@ export default function SiswaAbsensiPage() {
               </p>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleCheckIn}
-                disabled={submitting || (todayAttendance && !!todayAttendance.checkInTime)}
-                className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-              >
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                Absen Masuk
-              </button>
+            {/* Action Buttons */}
+            {(() => {
+              const currentHour = new Date().getHours();
+              const isBefore11 = currentHour < 11;
+              const hasCheckedIn = todayAttendance && (!!todayAttendance.checkInTime || ['HADIR', 'TERLAMBAT'].includes(todayAttendance?.status));
+              const hasLeaveToday = todayAttendance && ['IZIN', 'SAKIT'].includes(todayAttendance?.status);
+              const hasCheckedOut = todayAttendance && !!todayAttendance.checkOutTime;
 
-              <button
-                type="button"
-                onClick={handleCheckOut}
-                disabled={submitting || !todayAttendance || (todayAttendance && !!todayAttendance.checkOutTime)}
-                className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-              >
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clock className="w-4 h-4" />}
-                Absen Pulang
-              </button>
-            </div>
+              return (
+                <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCheckIn}
+                      disabled={submitting || hasCheckedIn || hasLeaveToday}
+                      className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                      title={hasLeaveToday ? 'Tidak dapat absen karena dalam status izin/sakit' : hasCheckedIn ? 'Sudah absen masuk hari ini' : 'Absen Masuk'}
+                    >
+                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                      Absen Masuk
+                    </button>
 
-            <button
-              type="button"
-              onClick={() => setShowLeaveModal(true)}
-              className="w-full mt-2 py-2 text-xs font-bold text-slate-600 hover:text-indigo-600 hover:bg-white rounded-xl transition border border-dashed border-slate-300"
-            >
-              + Ajukan Izin / Sakit
-            </button>
+                    <button
+                      type="button"
+                      onClick={handleCheckOut}
+                      disabled={submitting || !hasCheckedIn || hasCheckedOut || isBefore11 || hasLeaveToday}
+                      className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                      title={isBefore11 ? 'Absen pulang hanya dapat dilakukan mulai pukul 11:00 WIB' : !hasCheckedIn ? 'Harus absen masuk terlebih dahulu' : 'Absen Pulang'}
+                    >
+                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clock className="w-4 h-4" />}
+                      Absen Pulang
+                    </button>
+                  </div>
+
+                  {/* Informational notices */}
+                  {isBefore11 && hasCheckedIn && !hasCheckedOut && (
+                    <p className="text-[11px] text-amber-600 font-semibold mt-2 text-center bg-amber-50 py-1 px-2 rounded-lg border border-amber-200/60">
+                      ⏰ Absen pulang baru dibuka mulai pukul 11:00 WIB.
+                    </p>
+                  )}
+
+                  {!hasCheckedIn && !hasLeaveToday && (
+                    <p className="text-[11px] text-slate-500 font-medium mt-2 text-center">
+                      💡 Silakan lakukan absen masuk terlebih dahulu sebelum absen pulang.
+                    </p>
+                  )}
+
+                  {hasLeaveToday && (
+                    <p className="text-[11px] text-blue-600 font-semibold mt-2 text-center bg-blue-50 py-1 px-2 rounded-lg border border-blue-200/60">
+                      ℹ️ Status hari ini: {todayAttendance.status}. Presensi tidak diperlukan.
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowLeaveModal(true)}
+                    disabled={hasCheckedIn}
+                    className="w-full mt-2 py-2 text-xs font-bold text-slate-600 hover:text-indigo-600 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition border border-dashed border-slate-300"
+                    title={hasCheckedIn ? 'Tidak dapat mengajukan izin karena sudah absen masuk hari ini' : 'Ajukan Izin / Sakit'}
+                  >
+                    + Ajukan Izin / Sakit
+                  </button>
+
+                  {hasCheckedIn && (
+                    <p className="text-[10px] text-slate-400 font-medium mt-1 text-center">
+                      (Pengajuan izin tidak tersedia jika sudah melakukan absen masuk)
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -255,7 +334,7 @@ export default function SiswaAbsensiPage() {
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200 text-center">
             <span className="text-[11px] font-bold text-blue-600 uppercase">Izin / Sakit</span>
-            <p className="text-xl font-black text-blue-700 mt-1">{(summary.izin || 0) + (summary.sakit || 0)}</p>
+            <p className="text-xl font-black text-blue-700 mt-1">{summary.izinSakit || 0}</p>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200 text-center">
             <span className="text-[11px] font-bold text-rose-600 uppercase">Alpa</span>
@@ -279,19 +358,20 @@ export default function SiswaAbsensiPage() {
                   <th className="px-6 py-3.5">Absen Pulang</th>
                   <th className="px-6 py-3.5">Status</th>
                   <th className="px-6 py-3.5">Keterangan / Bukti</th>
+                  <th className="px-6 py-3.5 text-center">Aksi Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
                       <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
                       Memuat data absensi...
                     </td>
                   </tr>
                 ) : attendanceList.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
                       Belum ada rekaman absensi.
                     </td>
                   </tr>
@@ -321,13 +401,21 @@ export default function SiswaAbsensiPage() {
                         <span className="text-slate-600">{a.notes || '-'}</span>
                         {a.attachment && (
                           <a
-                            href={`http://localhost:5000${a.attachment}`}
+                            href={`${getBackendBaseUrl()}${a.attachment}`}
                             target="_blank"
                             className="block text-[11px] text-indigo-600 hover:underline font-bold mt-0.5"
                           >
                             Lihat Lampiran Bukti
                           </a>
                         )}
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <button
+                          onClick={() => openDetailModal(a)}
+                          className="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> Detail
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -412,6 +500,115 @@ export default function SiswaAbsensiPage() {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Detail Presensi */}
+        {showDetailModal && selectedDetail && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <CalendarCheck className="w-5 h-5 text-indigo-600" />
+                  <h3 className="font-bold text-slate-800 text-base">Rincian Detail Presensi</h3>
+                </div>
+                <button onClick={() => setShowDetailModal(false)} className="text-slate-400 hover:text-slate-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-3.5 text-xs">
+                {/* Tanggal & Status */}
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold block uppercase">Tanggal Presensi</span>
+                    <span className="font-bold text-slate-800">
+                      {new Date(selectedDetail.date).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                    </span>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                    selectedDetail.status === 'HADIR' ? 'bg-emerald-100 text-emerald-800' :
+                    selectedDetail.status === 'TERLAMBAT' ? 'bg-amber-100 text-amber-800' :
+                    selectedDetail.status === 'IZIN' ? 'bg-blue-100 text-blue-800' :
+                    selectedDetail.status === 'SAKIT' ? 'bg-purple-100 text-purple-800' : 'bg-rose-100 text-rose-800'
+                  }`}>
+                    {selectedDetail.status}
+                  </span>
+                </div>
+
+                {/* Jam Masuk & Jam Pulang Grid */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 space-y-1">
+                    <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-[11px]">
+                      <Clock className="w-3.5 h-3.5 text-emerald-600" /> Absen Masuk
+                    </div>
+                    <p className="font-mono text-base font-black text-emerald-900">
+                      {selectedDetail.checkInTime ? new Date(selectedDetail.checkInTime).toLocaleTimeString('id-ID') : '-'}
+                    </p>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100 space-y-1">
+                    <div className="flex items-center gap-1.5 text-indigo-800 font-bold text-[11px]">
+                      <Clock className="w-3.5 h-3.5 text-indigo-600" /> Absen Pulang
+                    </div>
+                    <p className="font-mono text-base font-black text-indigo-900">
+                      {selectedDetail.checkOutTime ? new Date(selectedDetail.checkOutTime).toLocaleTimeString('id-ID') : 'Belum Absen Pulang'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Catatan / Keterangan */}
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
+                  <span className="text-[10px] text-slate-400 font-bold block uppercase">Catatan / Keterangan</span>
+                  <p className="text-slate-700 font-medium">{selectedDetail.notes || 'Tidak ada catatan.'}</p>
+                </div>
+
+                {/* Lokasi GPS */}
+                {(selectedDetail.latitude || selectedDetail.longitude) && (
+                  <div className="p-3 bg-indigo-50/40 rounded-xl border border-indigo-100 space-y-1">
+                    <span className="text-[10px] text-indigo-700 font-bold block uppercase flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> Koordinat GPS Presensi
+                    </span>
+                    <p className="font-mono text-slate-700 text-[11px]">
+                      {selectedDetail.latitude}, {selectedDetail.longitude}
+                    </p>
+                    <a
+                      href={`https://www.google.com/maps?q=${selectedDetail.latitude},${selectedDetail.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:underline font-bold mt-1"
+                    >
+                      Buka Peta Google Maps <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+
+                {/* File Bukti / Lampiran */}
+                {selectedDetail.attachment && (
+                  <div className="p-3 bg-amber-50/40 rounded-xl border border-amber-100 space-y-1">
+                    <span className="text-[10px] text-amber-800 font-bold block uppercase">Lampiran Surat / Bukti</span>
+                    <a
+                      href={`${getBackendBaseUrl()}${selectedDetail.attachment}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-amber-700 hover:underline font-bold"
+                    >
+                      Lihat Dokumen Surat Bukti <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 text-right">
+                <button
+                  type="button"
+                  onClick={() => setShowDetailModal(false)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Tutup Detail
+                </button>
+              </div>
             </div>
           </div>
         )}

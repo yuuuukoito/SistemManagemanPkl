@@ -20,6 +20,25 @@ export default function AdminPenempatanPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
 
+  // Multi-select states
+  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
+  const [selectedPlacementIds, setSelectedPlacementIds] = useState<number[]>([]);
+  const [studentSearchModal, setStudentSearchModal] = useState('');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const handleBulkDeletePlacements = async () => {
+    if (selectedPlacementIds.length === 0) return;
+    if (confirm(`Apakah Anda yakin ingin menghapus ${selectedPlacementIds.length} penempatan PKL yang dipilih?`)) {
+      const res = await api.post('/placements/bulk-delete', { ids: selectedPlacementIds });
+      if (res.success) {
+        setSelectedPlacementIds([]);
+        loadData();
+      } else {
+        alert(res.message || 'Gagal menghapus penempatan massal.');
+      }
+    }
+  };
+
   const [formData, setFormData] = useState({
     studentId: '',
     companyId: '',
@@ -56,8 +75,10 @@ export default function AdminPenempatanPage() {
   const handleOpenAdd = () => {
     setIsEditing(false);
     setSelectedId(null);
+    setSelectedStudentIds([]);
+    setStudentSearchModal('');
     setFormData({
-      studentId: students.length > 0 ? String(students[0].id) : '',
+      studentId: '',
       companyId: companies.length > 0 ? String(companies[0].id) : '',
       periodId: periods.length > 0 ? String(periods[0].id) : '',
       teacherId: teachers.length > 0 ? String(teachers[0].id) : '',
@@ -72,6 +93,7 @@ export default function AdminPenempatanPage() {
   const handleOpenEdit = (p: any) => {
     setIsEditing(true);
     setSelectedId(p.id);
+    setSelectedStudentIds([p.studentId]);
     setFormData({
       studentId: String(p.studentId),
       companyId: String(p.companyId),
@@ -90,15 +112,25 @@ export default function AdminPenempatanPage() {
     setSubmitting(true);
     setMessage('');
 
+    if (!isEditing && selectedStudentIds.length === 0) {
+      setMessage('Pilih minimal 1 siswa untuk penempatan.');
+      setSubmitting(false);
+      return;
+    }
+
     let res;
     if (isEditing && selectedId) {
       res = await api.put(`/placements/${selectedId}`, formData);
     } else {
-      res = await api.post('/placements', formData);
+      res = await api.post('/placements', {
+        ...formData,
+        studentIds: selectedStudentIds,
+      });
     }
 
     if (res.success) {
       setShowModal(false);
+      setSelectedStudentIds([]);
       loadData();
     } else {
       setMessage(res.message || 'Gagal menyimpan penempatan.');
@@ -139,12 +171,75 @@ export default function AdminPenempatanPage() {
           </button>
         </div>
 
+        {/* Search & Sort Bar */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari siswa, NIS, atau perusahaan..."
+              className="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition"
+            />
+          </div>
+
+          <select
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
+            className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-bold text-slate-700 cursor-pointer"
+          >
+            <option value="asc">Urutkan Nama: A - Z</option>
+            <option value="desc">Urutkan Nama: Z - A</option>
+          </select>
+        </div>
+
+        {/* Selected Action Bar */}
+        {selectedPlacementIds.length > 0 && (
+          <div className="bg-indigo-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="flex items-center gap-2 text-xs font-bold pl-2">
+              <span className="w-6 h-6 rounded-full bg-indigo-500 text-white flex items-center justify-center text-[11px] font-black">
+                {selectedPlacementIds.length}
+              </span>
+              <span>Penempatan PKL Terpilih</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setSelectedPlacementIds([])}
+                className="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Batal Pilihan
+              </button>
+              <button
+                onClick={handleBulkDeletePlacements}
+                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Hapus {selectedPlacementIds.length} Penempatan Terpilih
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[11px] border-b border-slate-200">
                 <tr>
+                  <th className="px-4 py-3.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      checked={placements.length > 0 && selectedPlacementIds.length === placements.length}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedPlacementIds(placements.map((p) => p.id));
+                        } else {
+                          setSelectedPlacementIds([]);
+                        }
+                      }}
+                    />
+                  </th>
                   <th className="px-6 py-3.5">Nama Siswa</th>
                   <th className="px-6 py-3.5">Perusahaan & Divisi</th>
                   <th className="px-6 py-3.5">Guru Pembimbing</th>
@@ -157,20 +252,38 @@ export default function AdminPenempatanPage() {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={8} className="px-6 py-8 text-center text-slate-400">
                       <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
                       Memuat penempatan...
                     </td>
                   </tr>
                 ) : placements.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
+                    <td colSpan={8} className="px-6 py-8 text-center text-slate-400">
                       Belum ada data penempatan siswa.
                     </td>
                   </tr>
                 ) : (
-                  placements.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition">
+                  [...placements]
+                    .sort((a, b) => {
+                      const nameA = (a.student?.user?.name || '').toLowerCase();
+                      const nameB = (b.student?.user?.name || '').toLowerCase();
+                      return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+                    })
+                    .map((p) => (
+                    <tr key={p.id} className={`transition ${selectedPlacementIds.includes(p.id) ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
+                      <td className="px-4 py-4 text-center">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          checked={selectedPlacementIds.includes(p.id)}
+                          onChange={() => {
+                            setSelectedPlacementIds((prev) =>
+                              prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                            );
+                          }}
+                        />
+                      </td>
                       <td className="px-6 py-4">
                         <div className="font-bold text-slate-800">{p.student.user.name}</div>
                         <div className="text-[11px] text-slate-400">{p.student.className} • NIS: {p.student.nis}</div>
@@ -245,14 +358,86 @@ export default function AdminPenempatanPage() {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-3">
-                {!isEditing && (
+                {!isEditing ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-bold text-slate-800">
+                        Pilih Siswa / Kelompok PKL ({selectedStudentIds.length} Siswa Terpilih)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedStudentIds.length === students.length) {
+                            setSelectedStudentIds([]);
+                          } else {
+                            setSelectedStudentIds(students.map((s) => s.id));
+                          }
+                        }}
+                        className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        {selectedStudentIds.length === students.length ? 'Batal Pilih Semua' : 'Pilih Semua Siswa'}
+                      </button>
+                    </div>
+
+                    <input
+                      type="text"
+                      value={studentSearchModal}
+                      onChange={(e) => setStudentSearchModal(e.target.value)}
+                      placeholder="Cari nama siswa, NIS, atau kelas..."
+                      className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500"
+                    />
+
+                    <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white shadow-inner">
+                      {students
+                        .filter(
+                          (s) =>
+                            s.user.name.toLowerCase().includes(studentSearchModal.toLowerCase()) ||
+                            s.className.toLowerCase().includes(studentSearchModal.toLowerCase()) ||
+                            s.nis.includes(studentSearchModal)
+                        )
+                        .map((s) => {
+                          const isSelected = selectedStudentIds.includes(s.id);
+                          const hasActivePlacement = s.placements?.some((p: any) => p.status === 'BERJALAN');
+                          return (
+                            <label
+                              key={s.id}
+                              className={`flex items-center justify-between px-3 py-2 text-xs cursor-pointer transition ${
+                                isSelected ? 'bg-indigo-50/80 font-semibold' : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                  checked={isSelected}
+                                  onChange={() => {
+                                    setSelectedStudentIds((prev) =>
+                                      prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id]
+                                    );
+                                  }}
+                                />
+                                <div>
+                                  <span className="text-slate-800 font-bold block">{s.user.name}</span>
+                                  <span className="text-[10px] text-slate-400">{s.className} • NIS: {s.nis}</span>
+                                </div>
+                              </div>
+                              {hasActivePlacement && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                                  Sudah Ada PKL
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </div>
+                ) : (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Siswa</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Siswa</label>
                     <select
-                      required
+                      disabled
                       value={formData.studentId}
-                      onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-200 bg-slate-100 rounded-xl text-slate-600"
                     >
                       {students.map((s) => (
                         <option key={s.id} value={s.id}>

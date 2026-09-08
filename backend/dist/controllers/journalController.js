@@ -8,6 +8,23 @@ export const getAllJournals = async (req, res) => {
         if (req.user?.role === Role.STUDENT && req.user.studentId) {
             where.studentId = req.user.studentId;
         }
+        else if (req.user?.role === Role.COMPANY_SUPERVISOR && req.user.companySupervisorId) {
+            const supervisor = await prisma.companySupervisor.findUnique({
+                where: { id: req.user.companySupervisorId },
+            });
+            const supervisorCompanyId = supervisor?.companyId;
+            where.placement = {
+                OR: [
+                    { companySupervisorId: req.user.companySupervisorId },
+                    ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
+                ],
+            };
+        }
+        else if (req.user?.role === Role.TEACHER && req.user.teacherId) {
+            where.placement = {
+                teacherId: req.user.teacherId,
+            };
+        }
         else if (studentId) {
             where.studentId = Number(studentId);
         }

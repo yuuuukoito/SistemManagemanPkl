@@ -16,6 +16,7 @@ import assessmentRoutes from './routes/assessmentRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import settingRoutes from './routes/settingRoutes.js';
 dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -26,8 +27,9 @@ if (!fs.existsSync(uploadDir)) {
 }
 // Middleware
 app.use(cors({
-    origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: true, // Allow request origin dynamically (supports localhost, 127.0.0.1, and Network IPs like 192.168.x.x)
     credentials: true,
+    maxAge: 86400, // Preflight OPTIONS response caching (24 hours)
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -55,6 +57,7 @@ app.use('/api/assessments', assessmentRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/settings', settingRoutes);
 // Global Error Handler
 app.use((err, _req, res, _next) => {
     console.error('Unhandled Error:', err);
@@ -63,10 +66,10 @@ app.use((err, _req, res, _next) => {
         message: err.message || 'Internal Server Error',
     });
 });
-app.listen(PORT, () => {
+app.listen(Number(PORT), '0.0.0.0', () => {
     console.log(`\n======================================================`);
     console.log(`🚀 Sistem Manajemen PKL API Server running on port ${PORT}`);
-    console.log(`🌐 Base URL: http://localhost:${PORT}/api`);
-    console.log(`📁 Uploads : http://localhost:${PORT}/uploads`);
+    console.log(`🌐 Base URL: http://127.0.0.1:${PORT}/api`);
+    console.log(`📁 Uploads : http://127.0.0.1:${PORT}/uploads`);
     console.log(`======================================================\n`);
 });

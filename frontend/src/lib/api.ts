@@ -1,4 +1,24 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+export function getApiBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname === 'localhost' ? '127.0.0.1' : window.location.hostname;
+    return `http://${host}:5000/api`;
+  }
+  return 'http://127.0.0.1:5000/api';
+}
+
+export function getBackendBaseUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/api\/?$/, '');
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname === 'localhost' ? '127.0.0.1' : window.location.hostname;
+    return `http://${host}:5000`;
+  }
+  return 'http://127.0.0.1:5000';
+}
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -27,11 +47,19 @@ export async function fetchApi<T = any>(
   }
 
   try {
-    const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+    const baseUrl = getApiBaseUrl();
+    const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+    
+    // Add 15-second timeout to prevent infinite pending state
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
     const response = await fetch(url, {
       ...options,
       headers,
+      signal: options.signal || controller.signal,
     });
+    clearTimeout(timeoutId);
 
     const data = await response.json();
 
@@ -47,7 +75,9 @@ export async function fetchApi<T = any>(
   } catch (error: any) {
     return {
       success: false,
-      message: 'Gagal terhubung ke server API. Pastikan server backend aktif.',
+      message: error.name === 'AbortError' 
+        ? 'Waktu koneksi ke server habis (Timeout). Pastikan backend aktif.' 
+        : 'Gagal terhubung ke server API. Pastikan server backend aktif.',
       error: error.message,
     };
   }

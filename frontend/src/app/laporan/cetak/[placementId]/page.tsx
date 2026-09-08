@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, use } from 'react';
-import { api } from '@/lib/api';
+import { api, getApiBaseUrl } from '@/lib/api';
 import { Printer, ArrowLeft, Loader2, Download } from 'lucide-react';
 
 export default function CetakLaporanPage({ params }: { params: Promise<{ placementId: string }> }) {
@@ -13,9 +13,12 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
 
   useEffect(() => {
     api.get(`/assessments/placement/${placementId}`).then((res) => {
-      if (res.success && res.data) {
+      if (res?.success && res.data) {
         setData(res.data);
       }
+    }).catch((err) => {
+      console.error('Failed to fetch assessment report:', err);
+    }).finally(() => {
       setLoading(false);
     });
   }, [placementId]);
@@ -58,7 +61,7 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
           <button
             onClick={() => {
               const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
-              const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+              const apiUrl = getApiBaseUrl();
               window.open(`${apiUrl}/reports/pdf/${placementId}${token ? `?token=${token}` : ''}`, '_blank');
             }}
             className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer"

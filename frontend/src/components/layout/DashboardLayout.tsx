@@ -19,21 +19,23 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
   useEffect(() => {
     if (!loading) {
       if (!user) {
-        window.location.href = '/login';
+        router.replace('/login');
       } else if (allowedRoles && !allowedRoles.includes(user.role)) {
         // Redirect unauthorized roles to their respective dashboards
         if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN_PKL') {
-          window.location.href = '/admin/dashboard';
+          router.replace('/admin/dashboard');
         } else if (user.role === 'STUDENT') {
-          window.location.href = '/siswa/dashboard';
+          router.replace('/siswa/dashboard');
         } else if (user.role === 'TEACHER') {
-          window.location.href = '/guru/dashboard';
+          router.replace('/guru/dashboard');
         } else if (user.role === 'COMPANY_SUPERVISOR') {
-          window.location.href = '/industri/dashboard';
+          router.replace('/industri/dashboard');
+        } else {
+          router.replace('/login');
         }
       }
     }
-  }, [user, loading, allowedRoles]);
+  }, [user, loading, allowedRoles, router]);
 
   if (loading) {
     return (
@@ -54,9 +56,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="h-screen w-full flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
       <Navbar />
-      <div className="flex flex-1">
+      <div className="flex flex-1 overflow-hidden">
         <Sidebar />
         <main className="flex-1 p-6 md:p-8 overflow-y-auto max-w-7xl">
           {children}

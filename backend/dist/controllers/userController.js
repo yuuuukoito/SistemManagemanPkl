@@ -42,8 +42,8 @@ export const getAllUsers = async (req, res) => {
 export const createUser = async (req, res) => {
     try {
         const { name, email, username, password, role, phone } = req.body;
-        if (!name || !email || !username || !password || !role) {
-            res.status(400).json({ success: false, message: 'Nama, email, username, password, dan role wajib diisi.' });
+        if (!name || !email || !username || !role) {
+            res.status(400).json({ success: false, message: 'Nama, email, username, dan role wajib diisi.' });
             return;
         }
         const existingUser = await prisma.user.findFirst({
@@ -55,7 +55,15 @@ export const createUser = async (req, res) => {
             res.status(400).json({ success: false, message: 'Email atau username sudah terdaftar.' });
             return;
         }
-        const hashedPassword = await bcrypt.hash(password, 10);
+        let defaultPasswordForRole = 'admin123';
+        if (role === 'STUDENT')
+            defaultPasswordForRole = 'siswa123';
+        else if (role === 'TEACHER')
+            defaultPasswordForRole = 'guru123';
+        else if (role === 'COMPANY_SUPERVISOR')
+            defaultPasswordForRole = 'dudi123';
+        const finalPassword = (password && password.trim().length >= 6) ? password.trim() : defaultPasswordForRole;
+        const hashedPassword = await bcrypt.hash(finalPassword, 10);
         const newUser = await prisma.user.create({
             data: {
                 name,
@@ -76,7 +84,11 @@ export const createUser = async (req, res) => {
                 createdAt: true,
             },
         });
-        res.status(201).json({ success: true, message: 'User berhasil dibuat.', data: newUser });
+        res.status(201).json({
+            success: true,
+            message: `User (${role}) berhasil dibuat dengan password awal "${finalPassword}".`,
+            data: newUser,
+        });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal membuat user baru.', error: error.message });
@@ -86,16 +98,31 @@ export const resetPassword = async (req, res) => {
     try {
         const { id } = req.params;
         const { newPassword } = req.body;
-        if (!newPassword || newPassword.length < 6) {
-            res.status(400).json({ success: false, message: 'Password baru minimal 6 karakter.' });
+        const user = await prisma.user.findUnique({ where: { id: Number(id) } });
+        if (!user) {
+            res.status(404).json({ success: false, message: 'User tidak ditemukan.' });
             return;
         }
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        let defaultPasswordForRole = 'admin123';
+        if (user.role === 'STUDENT')
+            defaultPasswordForRole = 'siswa123';
+        else if (user.role === 'TEACHER')
+            defaultPasswordForRole = 'guru123';
+        else if (user.role === 'COMPANY_SUPERVISOR')
+            defaultPasswordForRole = 'dudi123';
+        const finalPassword = (newPassword && newPassword.trim().length >= 6)
+            ? newPassword.trim()
+            : defaultPasswordForRole;
+        const hashedPassword = await bcrypt.hash(finalPassword, 10);
         await prisma.user.update({
             where: { id: Number(id) },
             data: { password: hashedPassword },
         });
-        res.json({ success: true, message: 'Password berhasil direset.' });
+        res.json({
+            success: true,
+            message: `Password berhasil direset ke "${finalPassword}".`,
+            defaultPassword: finalPassword,
+        });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal mereset password.', error: error.message });

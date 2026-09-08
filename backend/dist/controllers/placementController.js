@@ -1,5 +1,5 @@
 import prisma from '../config/prisma.js';
-import { PlacementStatus, PeriodStatus } from '@prisma/client';
+import { PlacementStatus, PeriodStatus, Role } from '@prisma/client';
 // Internship Periods
 export const getAllPeriods = async (_req, res) => {
     try {
@@ -70,12 +70,38 @@ export const getAllPlacements = async (req, res) => {
             where.teacherId = Number(teacherId);
         if (status)
             where.status = status;
-        if (search) {
+        if (req.user?.role === Role.COMPANY_SUPERVISOR && req.user.companySupervisorId) {
+            const supervisor = await prisma.companySupervisor.findUnique({
+                where: { id: req.user.companySupervisorId },
+            });
+            const supervisorCompanyId = supervisor?.companyId;
             where.OR = [
+                { companySupervisorId: req.user.companySupervisorId },
+                ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
+            ];
+        }
+        else if (req.user?.role === Role.TEACHER && req.user.teacherId) {
+            where.OR = [
+                { teacherId: req.user.teacherId },
+                { teacherId: null },
+            ];
+        }
+        if (search) {
+            const searchCondition = [
                 { student: { user: { name: { contains: String(search) } } } },
                 { student: { nis: { contains: String(search) } } },
                 { company: { name: { contains: String(search) } } },
             ];
+            if (where.OR) {
+                where.AND = [
+                    { OR: where.OR },
+                    { OR: searchCondition },
+                ];
+                delete where.OR;
+            }
+            else {
+                where.OR = searchCondition;
+            }
         }
         const placements = await prisma.placement.findMany({
             where,
@@ -103,49 +129,70 @@ export const getAllPlacements = async (req, res) => {
 };
 export const createPlacement = async (req, res) => {
     try {
-        const { studentId, companyId, periodId, teacherId, companySupervisorId, division, startDate, endDate, notes } = req.body;
-        if (!studentId || !companyId || !periodId) {
-            res.status(400).json({ success: false, message: 'Siswa, Perusahaan, dan Periode wajib dipilih.' });
+        const { studentId, studentIds, companyId, periodId, teacherId, companySupervisorId, division, startDate, endDate, notes } = req.body;
+        const rawIds = Array.isArray(studentIds) && studentIds.length > 0
+            ? studentIds.map(Number)
+            : studentId ? [Number(studentId)] : [];
+        if (rawIds.length === 0 || !companyId || !periodId) {
+            res.status(400).json({ success: false, message: 'Pilih minimal 1 Siswa, Perusahaan, dan Periode wajib dipilih.' });
             return;
         }
-        // Check if student already has active placement
-        const existing = await prisma.placement.findFirst({
-            where: {
-                studentId: Number(studentId),
-                status: { in: [PlacementStatus.PENGAJUAN, PlacementStatus.DISETUJUI, PlacementStatus.BERJALAN] },
-            },
-        });
-        if (existing) {
-            res.status(400).json({ success: false, message: 'Siswa ini sudah memiliki penempatan PKL yang aktif.' });
-            return;
+        let createdPlacementsCount = 0;
+        let skippedCount = 0;
+        // Check if teacher exists if none specified
+        let targetTeacherId = teacherId ? Number(teacherId) : null;
+        if (!targetTeacherId) {
+            const defaultTeacher = await prisma.teacher.findFirst({ orderBy: { id: 'asc' } });
+            if (defaultTeacher) {
+                targetTeacherId = defaultTeacher.id;
+            }
         }
-        const placement = await prisma.placement.create({
-            data: {
-                studentId: Number(studentId),
-                companyId: Number(companyId),
-                periodId: Number(periodId),
-                teacherId: teacherId ? Number(teacherId) : null,
-                companySupervisorId: companySupervisorId ? Number(companySupervisorId) : null,
-                division: division || 'Umum',
-                startDate: startDate ? new Date(startDate) : null,
-                endDate: endDate ? new Date(endDate) : null,
-                notes,
-                status: PlacementStatus.BERJALAN,
-            },
-            include: {
-                student: { include: { user: true } },
-                company: true,
-                period: true,
-                teacher: { include: { user: true } },
-                companySupervisor: { include: { user: true } },
-            },
+        // Check if company has an existing supervisor if none specified
+        let targetSupervisorId = companySupervisorId ? Number(companySupervisorId) : null;
+        if (!targetSupervisorId && companyId) {
+            const existingSupervisor = await prisma.companySupervisor.findFirst({
+                where: { companyId: Number(companyId) },
+                orderBy: { id: 'asc' },
+            });
+            if (existingSupervisor) {
+                targetSupervisorId = existingSupervisor.id;
+            }
+        }
+        for (const sid of rawIds) {
+            const existing = await prisma.placement.findFirst({
+                where: {
+                    studentId: sid,
+                    status: { in: [PlacementStatus.PENGAJUAN, PlacementStatus.DISETUJUI, PlacementStatus.BERJALAN] },
+                },
+            });
+            if (existing) {
+                skippedCount++;
+                continue;
+            }
+            await prisma.placement.create({
+                data: {
+                    studentId: sid,
+                    companyId: Number(companyId),
+                    periodId: Number(periodId),
+                    teacherId: targetTeacherId,
+                    companySupervisorId: targetSupervisorId,
+                    division: division || 'Umum',
+                    startDate: startDate ? new Date(startDate) : null,
+                    endDate: endDate ? new Date(endDate) : null,
+                    notes,
+                    status: PlacementStatus.BERJALAN,
+                },
+            });
+            await prisma.student.update({
+                where: { id: sid },
+                data: { status: 'PKL' },
+            });
+            createdPlacementsCount++;
+        }
+        res.status(201).json({
+            success: true,
+            message: `Penempatan berhasil dibuat untuk ${createdPlacementsCount} siswa${skippedCount > 0 ? ` (${skippedCount} siswa sudah memiliki penempatan aktif)` : ''}.`,
         });
-        // Update student status to PKL
-        await prisma.student.update({
-            where: { id: Number(studentId) },
-            data: { status: 'PKL' },
-        });
-        res.status(201).json({ success: true, message: 'Penempatan siswa berhasil dibuat.', data: placement });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal membuat penempatan.', error: error.message });
@@ -189,5 +236,25 @@ export const deletePlacement = async (req, res) => {
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal menghapus penempatan.', error: error.message });
+    }
+};
+export const bulkDeletePlacements = async (req, res) => {
+    try {
+        const { ids } = req.body;
+        if (!Array.isArray(ids) || ids.length === 0) {
+            res.status(400).json({ success: false, message: 'Daftar ID penempatan wajib diisi.' });
+            return;
+        }
+        const placementIds = ids.map(Number);
+        await prisma.placement.deleteMany({
+            where: { id: { in: placementIds } },
+        });
+        res.json({
+            success: true,
+            message: `Berhasil menghapus ${placementIds.length} penempatan PKL.`,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal menghapus penempatan massal.', error: error.message });
     }
 };
