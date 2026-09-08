@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
 import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X, Trash2, Menu } from 'lucide-react';
@@ -15,6 +15,33 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [showNotifDropdown, setShowNotifDropdown] = useState<boolean>(false);
+
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  // Close notification dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setShowNotifDropdown(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowNotifDropdown(false);
+      }
+    };
+
+    if (showNotifDropdown) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showNotifDropdown]);
 
   const loadNotifications = async () => {
     if (!user) return;
@@ -43,6 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   };
 
   const handleNotificationClick = async (notif: any) => {
+    setShowNotifDropdown(false);
     if (!notif.isRead) {
       await api.patch(`/notifications/${notif.id}/read`, {});
       loadNotifications();
@@ -101,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
         </div>
 
         {/* Notification Bell Dropdown */}
-        <div className="relative">
+        <div className="relative" ref={notifRef}>
           <button
             onClick={() => setShowNotifDropdown(!showNotifDropdown)}
             title="Notifikasi"
@@ -116,7 +144,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
           </button>
 
           {showNotifDropdown && (
-            <div className="absolute right-[-3rem] sm:right-0 mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-xs text-slate-800">Notifikasi</span>
@@ -142,9 +170,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                       className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer ml-1"
                       title="Hapus semua notifikasi"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> Hapus Semua
+                      <Trash2 className="w-3.5 h-3.5" /> Hapus
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifDropdown(false)}
+                    className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition ml-1 cursor-pointer"
+                    title="Tutup Notifikasi"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
