@@ -29,7 +29,11 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
 
       const recentJournals = await prisma.dailyJournal.findMany({
         take: 5,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [
+          { date: 'desc' },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         include: {
           student: { include: { user: { select: { name: true } } } },
           placement: { include: { company: { select: { name: true } } } },
@@ -154,7 +158,11 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
       const journals = await prisma.dailyJournal.findMany({
         where: { studentId },
         take: 5,
-        orderBy: { date: 'desc' },
+        orderBy: [
+          { date: 'desc' },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         include: { comments: { include: { user: true } } },
       });
 
@@ -219,7 +227,11 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
           placement: { include: { company: true } },
           comments: { include: { user: true } },
         },
-        orderBy: { date: 'desc' },
+        orderBy: [
+          { date: 'desc' },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         take: 10,
       });
 
@@ -286,7 +298,11 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         include: {
           student: { include: { user: true } },
         },
-        orderBy: { date: 'desc' },
+        orderBy: [
+          { date: 'desc' },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         take: 10,
       });
 

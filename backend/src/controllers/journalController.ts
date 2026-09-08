@@ -95,7 +95,11 @@ export const getAllJournals = async (req: AuthRequest, res: Response): Promise<v
           orderBy: { createdAt: 'asc' },
         },
       },
-      orderBy: { date: 'desc' },
+      orderBy: [
+        { date: 'desc' },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
     });
 
     res.json({ success: true, data: journals });
@@ -205,38 +209,52 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
       });
     }
 
-    // Notify teacher and mentor if submitted
+    // Notify teacher, mentor, and admins if submitted
     if (status === JournalStatus.MENUNGGU_REVIEW) {
-      // Notify Teacher
+      const recipientUserIds = new Set<number>();
+
+      // 1. Teacher (assigned or all teachers)
       if (placement.teacherId) {
         const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
-        if (teacher) {
-          await prisma.notification.create({
-            data: {
-              userId: teacher.userId,
-              title: 'Jurnal Menunggu Review Guru',
-              message: `${req.user.name} mengunggah jurnal baru: "${activityTitle}"`,
-              type: 'INFO',
-              link: `/guru/review-jurnal/${journal.id}`,
-            },
-          });
-        }
+        if (teacher) recipientUserIds.add(teacher.userId);
+      } else {
+        const teachers = await prisma.teacher.findMany({ select: { userId: true } });
+        teachers.forEach((t) => recipientUserIds.add(t.userId));
       }
 
-      // Notify Mentor DUDI
+      // 2. Mentor DUDI (assigned or all mentors for company)
       if (placement.companySupervisorId) {
         const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
-        if (supervisor) {
-          await prisma.notification.create({
-            data: {
-              userId: supervisor.userId,
-              title: 'Jurnal Menunggu Validasi Mentor',
-              message: `${req.user.name} mengunggah jurnal baru: "${activityTitle}"`,
-              type: 'INFO',
-              link: `/industri/jurnal`,
-            },
-          });
-        }
+        if (supervisor) recipientUserIds.add(supervisor.userId);
+      } else if (placement.companyId) {
+        const supervisors = await prisma.companySupervisor.findMany({
+          where: { companyId: placement.companyId },
+          select: { userId: true },
+        });
+        supervisors.forEach((s) => recipientUserIds.add(s.userId));
+      }
+
+      // 3. Admin PKL & Super Admin
+      const admins = await prisma.user.findMany({
+        where: { role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] } },
+        select: { id: true },
+      });
+      admins.forEach((a) => recipientUserIds.add(a.id));
+
+      if (req.user.id) recipientUserIds.delete(req.user.id);
+
+      const notificationsData = Array.from(recipientUserIds).map((userId) => ({
+        userId,
+        title: 'Jurnal Siswa Baru',
+        message: `${req.user?.name} mengunggah jurnal harian baru: "${activityTitle}"`,
+        type: 'INFO',
+        link: `/guru/review-jurnal/${journal.id}`,
+      }));
+
+      if (notificationsData.length > 0) {
+        await prisma.notification.createMany({
+          data: notificationsData,
+        });
       }
     }
 
