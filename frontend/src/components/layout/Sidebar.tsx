@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
 import {
@@ -91,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile })
           {navItems.map((item) => {
             const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
             return (
-              <a
+              <Link
                 key={item.href}
                 href={item.href}
                 onClick={onCloseMobile}
@@ -103,12 +104,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile })
               >
                 <span className={isActive ? 'text-white' : 'text-slate-400'}>{item.icon}</span>
                 <span>{item.label}</span>
-              </a>
+              </Link>
             );
           })}
 
           <div className="pt-3 mt-3 border-t border-slate-800/80">
-            <a
+            <Link
               href="/profil"
               onClick={onCloseMobile}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -119,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile })
             >
               <Settings className="w-4 h-4" />
               <span>Pengaturan Profil</span>
-            </a>
+            </Link>
           </div>
         </nav>
       </div>

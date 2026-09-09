@@ -18,7 +18,7 @@ export default function LoginPage() {
 
     const result = await login(identifier, password);
     if (!result.success) {
-      setErrorMessage(result.message || 'Email/Username atau password salah.');
+      setErrorMessage(result.message || 'NIS/Email/Username atau password salah.');
     }
     setLoading(false);
   };
@@ -52,7 +52,7 @@ export default function LoginPage() {
             <ShieldCheck className="w-4 h-4" /> Akses Masuk Multi-Pengguna
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Gunakan akun resmi yang telah didaftarkan oleh Administrator Sekolah (Siswa, Guru Pembimbing, atau Pembimbing Industri DUDI).
+            Gunakan NIS (untuk Siswa) atau Email/Username resmi yang telah didaftarkan oleh Administrator Sekolah.
           </p>
         </div>
 
@@ -67,7 +67,7 @@ export default function LoginPage() {
           <div className="mb-8">
             <h2 className="text-2xl font-bold text-white tracking-tight">Masuk ke Akun</h2>
             <p className="text-xs text-slate-400 mt-1.5">
-              Silakan masukkan email/username dan kata sandi Anda untuk melanjutkan ke portal.
+              Silakan masukkan NIS (untuk Siswa) atau Email/Username dan kata sandi Anda.
             </p>
           </div>
 
@@ -80,7 +80,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Email atau Username (NIS / NIP)
+                NIS (Siswa) / Username / Email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -89,7 +89,7 @@ export default function LoginPage() {
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="contoh: ahmad.fauzi@siswa.smk.sch.id atau 21001"
+                  placeholder="Masukkan NIS Siswa (contoh: 21001) atau Email/Username"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
                 />
               </div>

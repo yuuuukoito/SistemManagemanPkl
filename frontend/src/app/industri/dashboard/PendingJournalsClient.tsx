@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { JournalDetailModal } from '@/components/JournalDetailModal';
 import { Eye } from 'lucide-react';
 
@@ -17,9 +18,9 @@ export const PendingJournalsClient: React.FC<PendingJournalsClientProps> = ({ jo
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-bold text-slate-800">Jurnal Terbaru Siswa (Klik untuk Detail & Validasi)</h2>
-          <a href="/industri/jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
+          <Link href="/industri/jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
             Lihat Semua ({journals.length}) &rarr;
-          </a>
+          </Link>
         </div>
 
         <div className="space-y-3">

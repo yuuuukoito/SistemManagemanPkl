@@ -408,14 +408,13 @@ export default function AdminSiswaPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email Sekolah</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email (Opsional)</label>
                     <input
                       type="email"
-                      required
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                      placeholder="email@siswa.smk.sch.id"
+                      placeholder="Opsional (otomatis dibuat dari NIS)"
                     />
                   </div>
                   <div>

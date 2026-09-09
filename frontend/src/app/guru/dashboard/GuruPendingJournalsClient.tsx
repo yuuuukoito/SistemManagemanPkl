@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { JournalDetailModal } from '@/components/JournalDetailModal';
 import { Eye } from 'lucide-react';
 
@@ -17,9 +18,9 @@ export const GuruPendingJournalsClient: React.FC<GuruPendingJournalsClientProps>
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-bold text-slate-800">Jurnal Siswa Menunggu Verifikasi (Klik untuk Detail)</h2>
-          <a href="/guru/review-jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
+          <Link href="/guru/review-jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
             Review Semua ({journals.length}) &rarr;
-          </a>
+          </Link>
         </div>
 
         <div className="space-y-3">
@@ -57,7 +58,7 @@ export const GuruPendingJournalsClient: React.FC<GuruPendingJournalsClientProps>
                   </div>
                 </div>
 
-                <a
+                <Link
                   href={`/guru/review-jurnal/${j.id}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -65,7 +66,7 @@ export const GuruPendingJournalsClient: React.FC<GuruPendingJournalsClientProps>
                   className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shrink-0 flex items-center gap-1"
                 >
                   <Eye className="w-3.5 h-3.5" /> Review
-                </a>
+                </Link>
               </div>
             ))
           )}

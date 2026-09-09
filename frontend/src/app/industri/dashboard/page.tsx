@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { serverApi } from '@/lib/serverApi';
 import { ScheduleFormClient } from './ScheduleFormClient';
@@ -23,39 +24,33 @@ export default async function IndustriDashboardPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-            Dashboard Pembimbing Industri (DUDI)
+            Dashboard Pembimbing Industri
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Pantau kehadiran dan aktivitas kerja siswa PKL di perusahaan Anda, berikan validasi tugas harian, dan isi evaluasi kinerja industri.
+          <p className="text-xs text-slate-500 font-medium">
+            Kelola presensi, jurnal harian, dan penilaian siswa PKL di perusahaan Anda.
           </p>
         </div>
 
-        {/* Stats Grid */}
+        {/* Stats Summary */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="glass-card p-5 rounded-2xl">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Siswa PKL di Perusahaan</span>
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+              <Users className="w-6 h-6" />
             </div>
-            <div className="text-2xl font-black text-slate-800 mt-2">
-              {stats?.totalInterns || 0}
+            <div>
+              <p className="text-xs font-semibold text-slate-500">Siswa Dimbimbing</p>
+              <h3 className="text-2xl font-extrabold text-slate-800">{interns.length} Siswa</h3>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">Siswa aktif magang / PKL</p>
           </div>
 
-          <div className="glass-card p-5 rounded-2xl">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Jurnal Menunggu Validasi</span>
-              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <FileCheck2 className="w-4 h-4" />
-              </div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
+              <FileCheck2 className="w-6 h-6" />
             </div>
-            <div className="text-2xl font-black text-amber-600 mt-2">
-              {stats?.pendingReviewCount || 0}
+            <div>
+              <p className="text-xs font-semibold text-slate-500">Jurnal Menunggu Review</p>
+              <h3 className="text-2xl font-extrabold text-slate-800">{pendingJournals.length} Jurnal</h3>
             </div>
-            <p className="text-[11px] text-amber-700 mt-1">Aktivitas baru diunggah</p>
           </div>
         </div>
 
@@ -68,9 +63,9 @@ export default async function IndustriDashboardPage() {
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold text-slate-800">Siswa PKL di Divisi Anda</h2>
-              <a href="/industri/penilaian" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
+              <Link href="/industri/penilaian" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
                 Form Penilaian &rarr;
-              </a>
+              </Link>
             </div>
 
             <div className="space-y-3">
@@ -80,12 +75,12 @@ export default async function IndustriDashboardPage() {
                     <div className="font-bold text-xs text-slate-800">{p.student.user.name}</div>
                     <div className="text-[11px] text-slate-500">{p.student.className} • Divisi: {p.division || 'Umum'}</div>
                   </div>
-                  <a
+                  <Link
                     href="/industri/penilaian"
                     className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition"
                   >
-                    Beri Nilai DUDI
-                  </a>
+                    Buka Form
+                  </Link>
                 </div>
               ))}
             </div>

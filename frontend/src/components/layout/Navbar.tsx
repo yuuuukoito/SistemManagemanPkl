@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
 import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X, Trash2, Menu } from 'lucide-react';
@@ -110,7 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
             {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         )}
-        <a href="/" className="flex items-center gap-2 sm:gap-2.5">
+        <Link href="/" className="flex items-center gap-2 sm:gap-2.5">
           <div className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white font-bold text-base sm:text-lg shadow-md shadow-indigo-200">
             PKL
           </div>
@@ -120,7 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
             </h1>
             <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium hidden sm:block">SMK RPL Digital Platform • 2026</p>
           </div>
-        </a>
+        </Link>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4">
@@ -226,7 +227,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
         {/* User Profile & Navigation */}
         <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
-          <a
+          <Link
             href="/profil"
             title="Buka Pengaturan Profil"
             className="flex items-center gap-2.5 hover:opacity-80 transition"
@@ -239,7 +240,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
             <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-700 text-white font-bold text-xs shadow-sm">
               {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
             </div>
-          </a>
+          </Link>
 
           <button
             onClick={logout}

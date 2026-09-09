@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { JournalDetailModal } from '@/components/JournalDetailModal';
 import { Eye } from 'lucide-react';
 
@@ -16,9 +17,9 @@ export const SiswaRecentJournalsClient: React.FC<SiswaRecentJournalsClientProps>
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-bold text-slate-800">Riwayat Jurnal Harian Anda (Klik untuk Detail)</h2>
-          <a href="/siswa/jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
+          <Link href="/siswa/jurnal" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
             Lihat Semua &rarr;
-          </a>
+          </Link>
         </div>
 
         <div className="space-y-3">

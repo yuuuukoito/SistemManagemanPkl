@@ -34,6 +34,78 @@ const getStudentPlacement = async (studentId: number) => {
   return placement;
 };
 
+// Helper function to send notifications for attendance actions
+const notifyAttendanceRecipients = async (
+  studentUserId: number,
+  studentName: string,
+  placement: any,
+  studentTitle: string,
+  studentMessage: string,
+  studentType: 'SUCCESS' | 'INFO' | 'WARNING' | 'ERROR',
+  supervisorTitle: string,
+  supervisorMessage: string
+) => {
+  try {
+    // 1. Send confirmation notification to the student
+    await prisma.notification.create({
+      data: {
+        userId: studentUserId,
+        title: studentTitle,
+        message: studentMessage,
+        type: studentType,
+        link: '/siswa/absensi',
+      },
+    });
+
+    // 2. Collect recipient user IDs for supervisors and admins
+    const recipientUserIds = new Set<number>();
+
+    if (placement?.teacherId) {
+      const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
+      if (teacher) recipientUserIds.add(teacher.userId);
+    } else {
+      const teachers = await prisma.teacher.findMany({ select: { userId: true } });
+      teachers.forEach((t) => recipientUserIds.add(t.userId));
+    }
+
+    if (placement?.companySupervisorId) {
+      const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
+      if (supervisor) recipientUserIds.add(supervisor.userId);
+    } else if (placement?.companyId) {
+      const supervisors = await prisma.companySupervisor.findMany({
+        where: { companyId: placement.companyId },
+        select: { userId: true },
+      });
+      supervisors.forEach((s) => recipientUserIds.add(s.userId));
+    }
+
+    const admins = await prisma.user.findMany({
+      where: { role: { in: ['SUPER_ADMIN', 'ADMIN_PKL'] } },
+      select: { id: true },
+    });
+    admins.forEach((a) => recipientUserIds.add(a.id));
+
+    // Exclude student ID from supervisor list
+    recipientUserIds.delete(studentUserId);
+
+    const supervisorNotifs = Array.from(recipientUserIds).map((userId) => ({
+      userId,
+      title: supervisorTitle,
+      message: supervisorMessage,
+      type: 'INFO' as const,
+      link: '/guru/kehadiran',
+    }));
+
+    if (supervisorNotifs.length > 0) {
+      await prisma.notification.createMany({
+        data: supervisorNotifs,
+      });
+    }
+  } catch (err) {
+    console.error('Failed to send attendance notification:', err);
+  }
+};
+
 // Helper function to reliably fetch today's attendance record for a student
 const getTodayAttendanceRecord = async (studentId: number) => {
   const now = new Date();
@@ -161,6 +233,19 @@ export const checkIn = async (req: AuthRequest, res: Response): Promise<void> =>
       });
     }
 
+    const { dateStr } = getTodayDateObj();
+    const statusText = status === AttendanceStatus.TERLAMBAT ? 'Terlambat' : 'Tepat Waktu';
+    await notifyAttendanceRecipients(
+      req.user.id,
+      req.user.name || 'Siswa',
+      placement,
+      `Absen Masuk Berhasil (${statusText})`,
+      `Absen masuk Anda pada tanggal ${dateStr} berhasil dicatat (${statusText}).`,
+      status === AttendanceStatus.TERLAMBAT ? 'WARNING' : 'SUCCESS',
+      'Absensi Siswa Masuk',
+      `${req.user.name || 'Siswa'} telah melakukan absen masuk (${statusText}).`
+    );
+
     res.json({
       success: true,
       message: `Absen masuk berhasil (${status === AttendanceStatus.TERLAMBAT ? 'Terlambat' : 'Tepat Waktu'}).`,
@@ -213,6 +298,18 @@ export const checkOut = async (req: AuthRequest, res: Response): Promise<void> =
         checkOutTime: now,
       },
     });
+
+    const { dateStr } = getTodayDateObj();
+    await notifyAttendanceRecipients(
+      req.user.id,
+      req.user.name || 'Siswa',
+      placement,
+      'Absen Pulang Berhasil',
+      `Absen pulang Anda pada tanggal ${dateStr} berhasil dicatat.`,
+      'SUCCESS',
+      'Absensi Siswa Pulang',
+      `${req.user.name || 'Siswa'} telah melakukan absen pulang.`
+    );
 
     res.json({
       success: true,
@@ -294,6 +391,17 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
       });
     }
 
+    await notifyAttendanceRecipients(
+      req.user.id,
+      req.user.name || 'Siswa',
+      placement,
+      `Pengajuan ${status} Berhasil`,
+      `Pengajuan ${status} Anda untuk tanggal ${targetYMD} berhasil disimpan.`,
+      'INFO',
+      `Pengajuan ${status} Siswa`,
+      `${req.user.name || 'Siswa'} mengajukan ${status} untuk tanggal ${targetYMD}.`
+    );
+
     res.json({
       success: true,
       message: `Pengajuan ${status} berhasil disimpan.`,
@@ -360,7 +468,12 @@ export const getAttendanceList = async (req: AuthRequest, res: Response): Promis
           },
         },
       },
-      orderBy: { date: 'desc' },
+      orderBy: [
+        { date: 'desc' },
+        { updatedAt: 'desc' },
+        { checkInTime: 'desc' },
+        { id: 'desc' },
+      ],
     });
 
     // Summary stats

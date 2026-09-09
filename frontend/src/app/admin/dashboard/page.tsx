@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { serverApi } from '@/lib/serverApi';
 import { AdminRecentJournalsClient } from './AdminRecentJournalsClient';
@@ -202,9 +203,9 @@ export default async function AdminDashboardPage() {
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-bold text-slate-800">Penempatan Siswa Terbaru</h2>
-              <a href="/admin/penempatan" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
+              <Link href="/admin/penempatan" className="text-xs font-bold text-indigo-600 hover:text-indigo-700">
                 Lihat Semua &rarr;
-              </a>
+              </Link>
             </div>
             <div className="space-y-3">
               {stats?.recentPlacements?.map((p: any) => (

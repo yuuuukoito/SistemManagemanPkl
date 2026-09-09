@@ -57,6 +57,13 @@ export const getAllJournals = async (req: AuthRequest, res: Response): Promise<v
           where.status = status as JournalStatus;
         }
       }
+    } else {
+      // Default: exclude DRAFT journals for teachers and supervisors so unsubmitted draft journals don't appear in review list
+      if (req.user?.role === Role.TEACHER) {
+        where.teacherStatus = { not: JournalStatus.DRAFT };
+      } else if (req.user?.role === Role.COMPANY_SUPERVISOR) {
+        where.mentorStatus = { not: JournalStatus.DRAFT };
+      }
     }
 
     if (startDate || endDate) {
@@ -160,12 +167,20 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const placement = await prisma.placement.findFirst({
+    let placement = await prisma.placement.findFirst({
       where: {
         studentId: req.user.studentId,
-        status: 'BERJALAN',
+        status: { in: ['BERJALAN', 'DISETUJUI', 'PENGAJUAN'] },
       },
+      orderBy: { createdAt: 'desc' },
     });
+
+    if (!placement) {
+      placement = await prisma.placement.findFirst({
+        where: { studentId: req.user.studentId },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
 
     if (!placement) {
       res.status(400).json({ success: false, message: 'Anda belum memiliki penempatan PKL aktif.' });
@@ -209,11 +224,22 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
       });
     }
 
-    // Notify teacher, mentor, and admins if submitted
+    // Notify teacher, mentor, admins, and student if submitted
     if (status === JournalStatus.MENUNGGU_REVIEW) {
+      // 1. Confirmation notification for the student
+      await prisma.notification.create({
+        data: {
+          userId: req.user.id,
+          title: 'Jurnal Berhasil Dikirim',
+          message: `Jurnal harian Anda tanggal ${dateOnly.toISOString().split('T')[0]} ("${activityTitle}") berhasil dikirim dan menunggu review.`,
+          type: 'SUCCESS',
+          link: '/siswa/jurnal',
+        },
+      });
+
       const recipientUserIds = new Set<number>();
 
-      // 1. Teacher (assigned or all teachers)
+      // 2. Teacher (assigned or all teachers)
       if (placement.teacherId) {
         const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
         if (teacher) recipientUserIds.add(teacher.userId);
@@ -222,7 +248,7 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
         teachers.forEach((t) => recipientUserIds.add(t.userId));
       }
 
-      // 2. Mentor DUDI (assigned or all mentors for company)
+      // 3. Mentor DUDI (assigned or all mentors for company)
       if (placement.companySupervisorId) {
         const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
         if (supervisor) recipientUserIds.add(supervisor.userId);
@@ -234,7 +260,7 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
         supervisors.forEach((s) => recipientUserIds.add(s.userId));
       }
 
-      // 3. Admin PKL & Super Admin
+      // 4. Admin PKL & Super Admin
       const admins = await prisma.user.findMany({
         where: { role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] } },
         select: { id: true },
@@ -332,36 +358,61 @@ export const updateJournal = async (req: AuthRequest, res: Response): Promise<vo
       });
     }
 
-    // Notify teacher and mentor if submitted
+    // Notify teacher, mentor, admins, and student if submitted
     if (status === JournalStatus.MENUNGGU_REVIEW && existingJournal.status !== JournalStatus.MENUNGGU_REVIEW) {
+      if (req.user?.id) {
+        await prisma.notification.create({
+          data: {
+            userId: req.user.id,
+            title: 'Jurnal Berhasil Dikirim',
+            message: `Jurnal harian Anda ("${activityTitle || existingJournal.activityTitle}") berhasil dikirim untuk direview.`,
+            type: 'SUCCESS',
+            link: '/siswa/jurnal',
+          },
+        });
+      }
+
+      const recipientUserIds = new Set<number>();
+
       if (existingJournal.placement?.teacherId) {
         const teacher = await prisma.teacher.findUnique({ where: { id: existingJournal.placement.teacherId } });
-        if (teacher) {
-          await prisma.notification.create({
-            data: {
-              userId: teacher.userId,
-              title: 'Jurnal Diperbarui - Menunggu Review Guru',
-              message: `${req.user?.name} memperbarui jurnal untuk direview: "${activityTitle || existingJournal.activityTitle}"`,
-              type: 'INFO',
-              link: `/guru/review-jurnal/${updated.id}`,
-            },
-          });
-        }
+        if (teacher) recipientUserIds.add(teacher.userId);
+      } else {
+        const teachers = await prisma.teacher.findMany({ select: { userId: true } });
+        teachers.forEach((t) => recipientUserIds.add(t.userId));
       }
 
       if (existingJournal.placement?.companySupervisorId) {
         const supervisor = await prisma.companySupervisor.findUnique({ where: { id: existingJournal.placement.companySupervisorId } });
-        if (supervisor) {
-          await prisma.notification.create({
-            data: {
-              userId: supervisor.userId,
-              title: 'Jurnal Diperbarui - Menunggu Validasi Mentor',
-              message: `${req.user?.name} memperbarui jurnal untuk divalidasi: "${activityTitle || existingJournal.activityTitle}"`,
-              type: 'INFO',
-              link: `/industri/jurnal`,
-            },
-          });
-        }
+        if (supervisor) recipientUserIds.add(supervisor.userId);
+      } else if (existingJournal.placement?.companyId) {
+        const supervisors = await prisma.companySupervisor.findMany({
+          where: { companyId: existingJournal.placement.companyId },
+          select: { userId: true },
+        });
+        supervisors.forEach((s) => recipientUserIds.add(s.userId));
+      }
+
+      const admins = await prisma.user.findMany({
+        where: { role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] } },
+        select: { id: true },
+      });
+      admins.forEach((a) => recipientUserIds.add(a.id));
+
+      if (req.user?.id) recipientUserIds.delete(req.user.id);
+
+      const notificationsData = Array.from(recipientUserIds).map((userId) => ({
+        userId,
+        title: 'Jurnal Siswa Menunggu Review',
+        message: `${req.user?.name} mengunggah/memperbarui jurnal harian: "${activityTitle || existingJournal.activityTitle}"`,
+        type: 'INFO',
+        link: `/guru/review-jurnal/${updated.id}`,
+      }));
+
+      if (notificationsData.length > 0) {
+        await prisma.notification.createMany({
+          data: notificationsData,
+        });
       }
     }
 
