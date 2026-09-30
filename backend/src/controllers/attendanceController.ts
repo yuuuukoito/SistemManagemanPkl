@@ -330,7 +330,7 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    const { date, status, notes } = req.body;
+    const { date, startDate: reqStartDate, endDate: reqEndDate, status, notes } = req.body;
     const file = req.file;
 
     if (!status || !['IZIN', 'SAKIT'].includes(status)) {
@@ -344,51 +344,71 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
       return;
     }
 
-    const { dateObj } = getTodayDateObj(date);
-    const todayYMD = new Date().toISOString().split('T')[0];
-    const targetYMD = dateObj.toISOString().split('T')[0];
+    const startStr = reqStartDate || date || new Date().toISOString().split('T')[0];
+    const endStr = reqEndDate || startStr;
 
-    let existing;
-    if (todayYMD === targetYMD) {
-      existing = await getTodayAttendanceRecord(req.user.studentId);
-    } else {
-      existing = await prisma.attendance.findFirst({
-        where: {
-          studentId: req.user.studentId,
-          date: dateObj,
-        },
-      });
-    }
+    const [sY, sM, sD] = startStr.split('-').map(Number);
+    const [eY, eM, eD] = endStr.split('-').map(Number);
 
-    // Rule: If student has ALREADY checked in today, block leave submission!
-    if (existing && (existing.checkInTime || existing.status === AttendanceStatus.HADIR || existing.status === AttendanceStatus.TERLAMBAT)) {
-      res.status(400).json({ success: false, message: 'Anda telah melakukan absen masuk hari ini, tidak dapat mengajukan izin/sakit.' });
-      return;
-    }
+    const start = new Date(sY, sM - 1, sD);
+    const end = new Date(eY, eM - 1, eD);
+
+    const validStart = start <= end ? start : end;
+    const validEnd = start <= end ? end : start;
 
     const attachmentPath = file ? `/uploads/${file.filename}` : null;
+    const records = [];
 
-    let record;
-    if (existing) {
-      record = await prisma.attendance.update({
-        where: { id: existing.id },
-        data: {
-          status: status as AttendanceStatus,
-          notes: notes || `Pengajuan ${status}`,
-          ...(attachmentPath && { attachment: attachmentPath }),
-        },
-      });
-    } else {
-      record = await prisma.attendance.create({
-        data: {
-          placementId: placement.id,
+    const cur = new Date(validStart.getFullYear(), validStart.getMonth(), validStart.getDate());
+    const last = new Date(validEnd.getFullYear(), validEnd.getMonth(), validEnd.getDate());
+
+    let count = 0;
+    while (cur <= last && count < 30) {
+      const year = cur.getFullYear();
+      const month = String(cur.getMonth() + 1).padStart(2, '0');
+      const day = String(cur.getDate()).padStart(2, '0');
+      const curDateStr = `${year}-${month}-${day}`;
+      const dateObj = new Date(`${curDateStr}T00:00:00.000Z`);
+
+      const startOfDay = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), 0, 0, 0, 0);
+      const endOfDay = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), 23, 59, 59, 999);
+
+      let existing = await prisma.attendance.findFirst({
+        where: {
           studentId: req.user.studentId,
-          date: dateObj,
-          status: status as AttendanceStatus,
-          notes: notes || `Pengajuan ${status}`,
-          attachment: attachmentPath,
+          date: {
+            gte: startOfDay,
+            lte: endOfDay,
+          },
         },
       });
+
+      if (existing) {
+        const updated = await prisma.attendance.update({
+          where: { id: existing.id },
+          data: {
+            status: status as AttendanceStatus,
+            notes: notes || `Pengajuan ${status}`,
+            ...(attachmentPath && { attachment: attachmentPath }),
+          },
+        });
+        records.push(updated);
+      } else {
+        const created = await prisma.attendance.create({
+          data: {
+            placementId: placement.id,
+            studentId: req.user.studentId,
+            date: dateObj,
+            status: status as AttendanceStatus,
+            notes: notes || `Pengajuan ${status}`,
+            attachment: attachmentPath,
+          },
+        });
+        records.push(created);
+      }
+
+      cur.setDate(cur.getDate() + 1);
+      count++;
     }
 
     await notifyAttendanceRecipients(
@@ -396,16 +416,17 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
       req.user.name || 'Siswa',
       placement,
       `Pengajuan ${status} Berhasil`,
-      `Pengajuan ${status} Anda untuk tanggal ${targetYMD} berhasil disimpan.`,
+      `Pengajuan ${status} Anda (${startStr}${startStr !== endStr ? ` s.d. ${endStr}` : ''}) berhasil disimpan.`,
       'INFO',
       `Pengajuan ${status} Siswa`,
-      `${req.user.name || 'Siswa'} mengajukan ${status} untuk tanggal ${targetYMD}.`
+      `${req.user.name || 'Siswa'} mengajukan ${status} (${startStr}${startStr !== endStr ? ` s.d. ${endStr}` : ''}).`
     );
 
     res.json({
       success: true,
-      message: `Pengajuan ${status} berhasil disimpan.`,
-      data: record,
+      message: `Pengajuan ${status} berhasil disimpan${records.length > 1 ? ` (${records.length} hari)` : ''}.`,
+      data: records[0] || null,
+      records,
     });
   } catch (error: any) {
     console.error('Submit leave error:', error);
@@ -426,14 +447,11 @@ export const getAttendanceList = async (req: AuthRequest, res: Response): Promis
       const supervisor = await prisma.companySupervisor.findUnique({
         where: { id: req.user.companySupervisorId },
       });
-      const supervisorCompanyId = supervisor?.companyId;
-
-      where.placement = {
-        OR: [
-          { companySupervisorId: req.user.companySupervisorId },
-          ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
-        ],
-      };
+      if (supervisor?.companyId) {
+        where.placement = { companyId: supervisor.companyId };
+      } else {
+        where.placement = { companySupervisorId: req.user.companySupervisorId };
+      }
     } else if (req.user?.role === 'TEACHER' && req.user.teacherId) {
       where.placement = {
         OR: [

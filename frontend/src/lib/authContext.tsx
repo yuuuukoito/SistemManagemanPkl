@@ -61,6 +61,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
     if (storedToken) {
+      document.cookie = `token=${storedToken}; path=/; max-age=604800; SameSite=Lax`;
       setToken(storedToken);
       refreshUser();
     } else {

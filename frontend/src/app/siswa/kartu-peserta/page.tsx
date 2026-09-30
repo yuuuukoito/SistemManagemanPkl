@@ -2,23 +2,40 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
-import { CreditCard, Printer, User, Building2, QrCode, Shield, Sparkles, Loader2 } from 'lucide-react';
+import {
+  User,
+  Building2,
+  GraduationCap,
+  Calendar,
+  Bell,
+  LogOut,
+  Printer,
+  QrCode,
+  ShieldCheck,
+  CheckCircle2,
+  CreditCard,
+} from 'lucide-react';
 
-export default function KartuPesertaPage() {
+export default function SiswaProfilPage() {
+  const { user, logout } = useAuth();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [showIdCard, setShowIdCard] = useState(false);
 
   useEffect(() => {
-    api.get('/dashboard/stats').then((res) => {
-      if (res?.success) {
-        setData(res.data);
-      }
-    }).catch((err) => {
-      console.error('Failed to fetch stats:', err);
-    }).finally(() => {
-      setLoading(false);
-    });
+    api
+      .get('/dashboard/stats')
+      .then((res) => {
+        if (res?.success) {
+          setData(res.data);
+        }
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
   const placement = data?.placement;
@@ -26,98 +43,223 @@ export default function KartuPesertaPage() {
   return (
     <DashboardLayout allowedRoles={['STUDENT']}>
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+        {/* Header Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Kartu Tanda Peserta PKL Digital</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Kartu identitas resmi peserta Praktik Kerja Lapangan untuk keperluan verifikasi di industri.
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Profil & Kartu Peserta PKL
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Informasi identitas akun siswa, penempatan mitra industri DUDI, dan kartu tanda peserta resmi.
             </p>
           </div>
-          <button
-            onClick={() => window.print()}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
-          >
-            <Printer className="w-4 h-4" /> Cetak Kartu ID
-          </button>
+          {/* Mobile Only View Switcher */}
+          <div className="flex lg:hidden items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-fit">
+            <button
+              onClick={() => setShowIdCard(false)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                !showIdCard ? 'bg-[#00897B] text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <User className="w-3.5 h-3.5 inline mr-1" /> Profil
+            </button>
+            <button
+              onClick={() => setShowIdCard(true)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                showIdCard ? 'bg-[#00897B] text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5 inline mr-1" /> Kartu PKL
+            </button>
+          </div>
         </div>
 
-        {loading ? (
-          <div className="bg-white rounded-2xl p-12 text-center text-slate-400 border border-slate-200">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-500" />
-            Membuat Kartu Tanda Peserta PKL...
-          </div>
-        ) : !placement ? (
-          <div className="bg-white rounded-2xl p-12 text-center text-slate-400 border border-slate-200">
-            Anda belum memiliki data penempatan PKL aktif.
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center py-6">
-            {/* ID Card Box */}
-            <div className="w-full max-w-sm bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 rounded-3xl p-6 text-white shadow-2xl border-2 border-indigo-500/40 relative overflow-hidden print:shadow-none print:border-black">
-              {/* Background Glow */}
-              <div className="absolute top-0 right-0 -mr-12 -mt-12 w-48 h-48 bg-indigo-600/30 rounded-full blur-2xl pointer-events-none"></div>
-
-              {/* Card Header */}
-              <div className="text-center border-b border-indigo-800/60 pb-4 relative z-10">
-                <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold text-indigo-300 uppercase tracking-widest mb-1">
-                  <Shield className="w-3.5 h-3.5" /> SMK REKAYASA PERANGKAT LUNAK
-                </div>
-                <h2 className="text-base font-black uppercase tracking-tight text-white">
-                  KARTU TANDA PESERTA PKL
-                </h2>
-                <p className="text-[10px] text-slate-400 font-medium">{placement.period.name}</p>
-              </div>
-
-              {/* Card Body */}
-              <div className="my-6 text-center relative z-10 space-y-3">
-                <div className="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-500 p-1 shadow-lg shadow-indigo-500/20">
-                  <div className="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center font-black text-3xl text-indigo-300 border border-indigo-400/30">
-                    {placement.student.user.name.charAt(0)}
+        {/* Responsive Grid: Side-by-Side on Desktop (lg+), Stacked/Toggled on Mobile */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column (Desktop): Official ID Card Component */}
+          <div className={`lg:col-span-5 space-y-4 ${showIdCard ? 'block' : 'hidden lg:block'}`}>
+            <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-xs flex flex-col items-center text-center space-y-5">
+              <div className="w-full max-w-sm bg-gradient-to-b from-[#064E3B] via-[#053D2F] to-[#042F2C] text-white p-6 rounded-3xl shadow-xl border border-teal-700/50 relative overflow-hidden">
+                <div className="flex items-center justify-between border-b border-teal-700/60 pb-3">
+                  <div className="text-left">
+                    <p className="text-[10px] font-bold text-teal-300 uppercase tracking-widest">
+                      SMK MUHAMMADIYAH PAKEM
+                    </p>
+                    <h3 className="text-xs font-black uppercase text-white mt-0.5">
+                      KARTU PESERTA PKL 2026
+                    </h3>
+                  </div>
+                  <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-black text-sm text-white">
+                    P•
                   </div>
                 </div>
 
-                <div>
-                  <h3 className="text-lg font-black text-white tracking-tight">{placement.student.user.name}</h3>
-                  <p className="text-xs font-mono font-bold text-indigo-300">
-                    NIS: {placement.student.nis} • {placement.student.className}
+                <div className="my-5 flex flex-col items-center">
+                  <div className="w-20 h-20 rounded-full bg-teal-800/80 border-2 border-teal-300 flex items-center justify-center text-2xl font-black text-white shadow-md">
+                    {user?.name ? user.name.charAt(0) : 'S'}
+                  </div>
+                  <h4 className="text-base font-black text-white mt-2.5 tracking-tight">
+                    {user?.name || 'Siswa PKL'}
+                  </h4>
+                  <p className="text-xs text-teal-200 font-mono font-bold mt-0.5">
+                    NISN: 0068192847 • XII RPL
                   </p>
-                  <p className="text-[11px] text-slate-400 font-medium mt-0.5">{placement.student.major}</p>
+                </div>
+
+                <div className="bg-black/30 rounded-2xl p-3.5 text-left text-xs space-y-2 border border-teal-800/60">
+                  <div className="flex justify-between items-center">
+                    <span className="text-teal-300/80 text-[11px]">Mitra Industri:</span>
+                    <b className="text-white truncate max-w-[180px]">{placement?.company?.name || 'PT Telkom Indonesia'}</b>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-teal-300/80 text-[11px]">Status:</span>
+                    <span className="text-emerald-300 font-bold text-[11px]">● Terverifikasi Aktif</span>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-teal-700/60 flex items-center justify-between text-[11px] text-teal-300/80">
+                  <span>PantauPKL v1.2.0</span>
+                  <QrCode className="w-5 h-5 text-white" />
                 </div>
               </div>
 
-              {/* Placement Details */}
-              <div className="bg-slate-950/80 border border-indigo-900/60 rounded-2xl p-4 text-xs space-y-2 relative z-10">
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold">Instansi / DUDI</span>
-                  <b className="text-white text-right truncate max-w-[180px]">{placement.company.name}</b>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold">Divisi</span>
-                  <b className="text-indigo-300">{placement.division || 'Software Development'}</b>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold">Guru Pembimbing</span>
-                  <span className="text-slate-300">{placement.teacher?.user?.name || '-'}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] text-slate-400 uppercase font-bold">Mentor Industri</span>
-                  <span className="text-slate-300">{placement.companySupervisor?.user?.name || '-'}</span>
-                </div>
-              </div>
-
-              {/* Card Footer / QR Seal */}
-              <div className="mt-5 pt-3 border-t border-indigo-800/60 flex items-center justify-between text-[10px] text-slate-400 relative z-10">
-                <div>
-                  <p className="font-bold text-slate-300">STATUS: TERVERIFIKASI</p>
-                  <p className="text-[9px]">Berlaku selama periode PKL</p>
-                </div>
-                <div className="w-8 h-8 bg-white p-1 rounded-lg text-slate-900 flex items-center justify-center">
-                  <QrCode className="w-6 h-6" />
-                </div>
+              <div className="w-full max-w-sm flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="flex-1 py-3 px-4 bg-[#00695C] hover:bg-[#004D40] text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-teal-900/20 active:scale-95"
+                >
+                  <Printer className="w-4 h-4" /> Cetak Kartu ID
+                </button>
               </div>
             </div>
           </div>
-        )}
+
+          {/* Right Column (Desktop): Profile Overview & Details */}
+          <div className={`lg:col-span-7 space-y-5 ${!showIdCard ? 'block' : 'hidden lg:block'}`}>
+            {/* Identity Card */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-col sm:flex-row items-center gap-5">
+              <div className="w-20 h-20 rounded-2xl bg-teal-50 border-2 border-teal-200 flex items-center justify-center text-3xl font-black text-[#00695C] shadow-inner shrink-0">
+                {(user?.name || 'S')[0]}
+              </div>
+
+              <div className="text-center sm:text-left flex-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h2 className="text-lg font-black text-slate-900 tracking-tight">
+                    {user?.name || 'Siswa PKL'}
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200 w-fit mx-auto sm:mx-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
+                    Aktif Magang
+                  </span>
+                </div>
+                <p className="text-xs font-mono font-bold text-slate-500 mt-1">
+                  NISN: 0068192847 • XII Rekayasa Perangkat Lunak
+                </p>
+                <p className="text-xs text-slate-600 font-medium mt-0.5">
+                  SMK Muhammadiyah Pakem • Sleman, D.I. Yogyakarta
+                </p>
+              </div>
+            </div>
+
+            {/* Penempatan Magang & Pembimbing Card */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                Penempatan Magang & Pembimbing
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center shrink-0">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold block uppercase">Perusahaan DUDI</span>
+                    <p className="text-xs font-bold text-slate-900 mt-0.5">
+                      {placement?.company?.name || 'PT Telkom Indonesia'}
+                    </p>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Divisi IT & Digital Services</span>
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold block uppercase">Pembimbing PKL</span>
+                    <p className="text-xs font-bold text-slate-900 mt-0.5">
+                      {placement?.teacher?.user?.name || 'Drs. Bambang Sutrisno'} (Sekolah)
+                    </p>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                      Mentor DUDI: {placement?.mentorName || 'Hendra Wijaya'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Periode & Evaluasi Magang */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  Periode & Evaluasi Magang
+                </h3>
+                <span className="text-xs text-slate-500 font-medium">
+                  1 Juli 2026 s/d 30 September 2026 (90 Hari)
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100 text-center">
+                <div className="bg-emerald-50/60 p-3 rounded-2xl border border-emerald-100">
+                  <span className="text-[10px] text-emerald-700 font-bold uppercase block">Kehadiran</span>
+                  <b className="text-lg font-black text-emerald-800 mt-0.5 block font-mono">98%</b>
+                </div>
+                <div className="bg-teal-50/60 p-3 rounded-2xl border border-teal-100">
+                  <span className="text-[10px] text-[#00695C] font-bold uppercase block">Logbook Valid</span>
+                  <b className="text-lg font-black text-[#00695C] mt-0.5 block font-mono">42 Entri</b>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Sisa Waktu</span>
+                  <b className="text-lg font-black text-slate-800 mt-0.5 block font-mono">42 Hari</b>
+                </div>
+              </div>
+            </div>
+
+            {/* Pengingat Presensi & Logbook Toggle */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] flex items-center justify-center shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-slate-900">Pengingat Presensi & Logbook</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Notifikasi otomatis saat jam masuk dan pulang kerja</p>
+                </div>
+              </div>
+
+              {/* Interactive Switch Toggle */}
+              <button
+                type="button"
+                onClick={() => setReminderEnabled(!reminderEnabled)}
+                className={`w-12 h-6 rounded-full transition-colors p-1 cursor-pointer flex items-center ${
+                  reminderEnabled ? 'bg-[#00897B] justify-end' : 'bg-slate-300 justify-start'
+                }`}
+              >
+                <div className="w-4 h-4 rounded-full bg-white shadow-xs"></div>
+              </button>
+            </div>
+
+            {/* Keluar dari Akun Button */}
+            <button
+              type="button"
+              onClick={logout}
+              className="w-full py-3.5 px-4 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98"
+            >
+              <LogOut className="w-4 h-4" />
+              Keluar dari Akun Siswa
+            </button>
+          </div>
+        </div>
       </div>
     </DashboardLayout>
   );

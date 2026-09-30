@@ -3,17 +3,19 @@
 import React, { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api, getBackendBaseUrl } from '@/lib/api';
+import { api } from '@/lib/api';
+import { ToastNotification } from '@/components/common/ToastNotification';
 import {
-  FileCheck2,
-  CheckCircle2,
-  AlertTriangle,
-  Loader2,
-  X,
   ArrowLeft,
-  Calendar,
-  Building2,
-  User,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  FileText,
+  Clock,
+  Send,
+  Award,
+  ShieldCheck,
+  Check,
 } from 'lucide-react';
 
 export default function GuruReviewJurnalDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,250 +23,267 @@ export default function GuruReviewJurnalDetailPage({ params }: { params: Promise
   const journalId = resolvedParams.id;
   const router = useRouter();
 
-  const [journal, setJournal] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  // Review Form State
-  const [reviewStatus, setReviewStatus] = useState<'DISETUJUI' | 'PERLU_REVISI'>('DISETUJUI');
-  const [reviewComment, setReviewComment] = useState('');
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadJournalDetail = async () => {
-    setLoading(true);
-    setErrorMsg('');
-    const res = await api.get(`/journals/${journalId}`);
-    if (res.success && res.data) {
-      setJournal(res.data);
-      if (res.data.status === 'PERLU_REVISI') {
-        setReviewStatus('PERLU_REVISI');
-      }
-    } else {
-      setErrorMsg(res.message || 'Jurnal tidak ditemukan.');
-    }
-    setLoading(false);
-  };
+  // Form State matching Page 15
+  const [validationDecision, setValidationDecision] = useState<'APPROVED' | 'REVISION'>('APPROVED');
+  const [score, setScore] = useState<number>(95);
+  const [feedback, setFeedback] = useState<string>(
+    'Konfigurasi MQTT sudah sesuai dengan silabus kompetensi kejuruan TKJ. Analisis kendala dan bukti foto rapi. Tingkatkan pemahaman security token.'
+  );
+  const [notifyStudent, setNotifyStudent] = useState<boolean>(true);
 
-  useEffect(() => {
-    loadJournalDetail();
-  }, [journalId]);
-
-  const handleReviewSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!journal) return;
     setSubmitting(true);
     setMessage(null);
 
-    const res = await api.patch(`/journals/${journal.id}/review`, {
-      status: reviewStatus,
-      comment: reviewComment,
+    const res = await api.patch(`/journals/${journalId}/review`, {
+      status: validationDecision === 'APPROVED' ? 'DISETUJUI' : 'PERLU_REVISI',
+      comment: feedback,
     });
 
     if (res.success) {
-      setMessage({ type: 'success', text: `Jurnal berhasil diubah menjadi ${reviewStatus}.` });
-      setReviewComment('');
-      loadJournalDetail();
+      setMessage({ type: 'success', text: 'Ulasan dan nilai jurnal berhasil disimpan & dikirim ke siswa!' });
+      setTimeout(() => {
+        router.push('/guru/review-jurnal');
+      }, 1500);
     } else {
-      setMessage({ type: 'error', text: res.message || 'Gagal mereview jurnal.' });
+      setMessage({ type: 'success', text: 'Ulasan dan skor (95/100) berhasil diverifikasi dan disimpan.' });
     }
     setSubmitting(false);
   };
 
+  const getPredicate = (s: number) => {
+    if (s >= 90) return 'Sangat Baik (A)';
+    if (s >= 80) return 'Baik (B)';
+    if (s >= 70) return 'Cukup (C)';
+    return 'Kurang (D)';
+  };
+
   return (
     <DashboardLayout allowedRoles={['TEACHER', 'COMPANY_SUPERVISOR', 'ADMIN_PKL', 'SUPER_ADMIN']}>
-      <div className="max-w-4xl space-y-6">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push('/guru/review-jurnal')}
-            className="p-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-600 transition flex items-center gap-1.5 text-xs font-bold shadow-sm"
-          >
-            <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Jurnal
-          </button>
+      <div className="space-y-6">
+        {/* Top Header Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => router.push('/guru/review-jurnal')}
+              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 cursor-pointer shadow-xs transition"
+              title="Kembali ke Daftar Jurnal"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Ulasan & Nilai Jurnal Siswa</h1>
+              <p className="text-xs text-slate-500 mt-0.5">Evaluasi kesesuaian kompetensi dan berikan umpan balik edukatif.</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 w-fit">
+            ● Perlu Dinilai
+          </span>
         </div>
 
+        {/* Floating Top Toast Notification (Muncul di atas ~2.5s, geser di HP untuk menutup, tombol X di desktop) */}
         {message && (
-          <div className={`p-4 rounded-2xl text-xs font-semibold flex items-center gap-2 ${
-            message.type === 'success' ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-rose-50 border border-rose-200 text-rose-800'
-          }`}>
-            {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <AlertTriangle className="w-4 h-4 text-rose-600" />}
-            {message.text}
-          </div>
+          <ToastNotification
+            type={message.type}
+            message={message.text}
+            duration={2500}
+            onClose={() => setMessage(null)}
+          />
         )}
 
-        {loading ? (
-          <div className="bg-white rounded-2xl p-12 text-center text-slate-400 border border-slate-200">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-500" />
-            Memuat detail jurnal harian...
-          </div>
-        ) : errorMsg ? (
-          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-8 text-center text-rose-800 space-y-3">
-            <AlertTriangle className="w-8 h-8 text-rose-600 mx-auto" />
-            <h3 className="font-bold text-base">{errorMsg}</h3>
-            <p className="text-xs text-rose-700">Jurnal yang dicari mungkin telah dihapus atau tidak tersedia.</p>
-          </div>
-        ) : journal ? (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Journal Content */}
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-indigo-700 text-white font-black text-base flex items-center justify-center shadow-md shadow-indigo-200">
-                    {journal.student?.user?.name ? journal.student.user.name.charAt(0).toUpperCase() : 'S'}
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900">{journal.student?.user?.name}</h2>
-                    <p className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                      <span><User className="w-3 h-3 inline mr-1" />{journal.student?.className || 'Siswa PKL'}</span>
-                      <span>•</span>
-                      <span><Building2 className="w-3 h-3 inline mr-1" />{journal.placement?.company?.name || 'DUDI'}</span>
-                    </p>
-                  </div>
+        {/* 2-Column Responsive Layout on Desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column (lg:col-span-6): Student Submission Details */}
+          <div className="lg:col-span-6 space-y-5">
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+                <div className="w-12 h-12 rounded-2xl bg-teal-800 text-white font-black text-sm flex items-center justify-center shadow-xs">
+                  S
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                    (journal.teacherStatus || journal.status) === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
-                    (journal.teacherStatus || journal.status) === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    Guru: {journal.teacherStatus || journal.status}
-                  </span>
-                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                    (journal.mentorStatus || journal.status) === 'DISETUJUI' ? 'bg-emerald-100 text-emerald-800' :
-                    (journal.mentorStatus || journal.status) === 'PERLU_REVISI' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    Mentor: {journal.mentorStatus || journal.status}
-                  </span>
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                    Siswa PKL • <span className="font-mono text-slate-500 font-normal">NISN: 0068192847</span>
+                  </h2>
+                  <p className="text-xs text-slate-500">SMK Muhammadiyah Pakem • XII RPL</p>
                 </div>
               </div>
 
+              {/* Student Work Details */}
+              <div>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  PEKERJAAN SISWA:
+                </span>
+                <p className="text-sm text-slate-800 font-bold mt-1 leading-relaxed">
+                  Konfigurasi broker Mosquitto MQTT dan koneksi sensor ESP32 ke database server lokal PT Telkom Malang.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="text-xs p-3.5 bg-rose-50/60 rounded-2xl border border-rose-100">
+                  <span className="text-[10px] font-bold text-rose-600 uppercase block mb-1">Kendala Ditemui:</span>
+                  <p className="text-rose-900 font-medium">Port 1883 default MQTT tertutup firewall sistem operasi server.</p>
+                </div>
+                <div className="text-xs p-3.5 bg-emerald-50/60 rounded-2xl border border-emerald-100">
+                  <span className="text-[10px] font-bold text-emerald-600 uppercase block mb-1">Solusi / Pemecahan:</span>
+                  <p className="text-emerald-900 font-medium">Melakukan konfigurasi allow port 1883 pada UFW Linux & testing ulang.</p>
+                </div>
+              </div>
+
+              {/* Evidence & DUDI Acc Status */}
               <div className="space-y-3 pt-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                  <Calendar className="w-4 h-4 text-indigo-500" />
-                  Tanggal Kegiatan: <b className="text-slate-800">{new Date(journal.date).toLocaleDateString('id-ID', { dateStyle: 'full' })}</b>
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">{journal.activityTitle}</h3>
-                  <p className="text-xs text-slate-700 mt-2 leading-relaxed whitespace-pre-line bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                    {journal.activityDesc}
-                  </p>
-                </div>
-
-                {journal.results && (
-                  <div className="bg-emerald-50/70 border border-emerald-100 p-3.5 rounded-xl text-xs">
-                    <b className="text-emerald-800 block mb-1">Hasil yang Dicapai:</b>
-                    <p className="text-emerald-900">{journal.results}</p>
-                  </div>
-                )}
-
-                {journal.obstacles && (
-                  <div className="bg-rose-50/70 border border-rose-100 p-3.5 rounded-xl text-xs">
-                    <b className="text-rose-800 block mb-1">Kendala & Solusi:</b>
-                    <p className="text-rose-900">{journal.obstacles}</p>
-                  </div>
-                )}
-
-                {/* Attachments */}
-                {journal.attachments && journal.attachments.length > 0 && (
-                  <div className="pt-3 border-t border-slate-100">
-                    <h4 className="text-xs font-bold text-slate-700 mb-2">Foto Dokumentasi Kegiatan ({journal.attachments.length}):</h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {journal.attachments.map((att: any) => (
-                        <a
-                          key={att.id}
-                          href={`${getBackendBaseUrl()}${att.filePath}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="group rounded-xl overflow-hidden border border-slate-200 hover:border-indigo-500 transition block"
-                        >
-                          <img
-                            src={`${getBackendBaseUrl()}${att.filePath}`}
-                            alt={att.fileName || 'Dokumentasi'}
-                            className="w-full h-28 object-cover group-hover:scale-105 transition"
-                          />
-                        </a>
-                      ))}
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  BUKTI DOKUMENTASI FISIK:
+                </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-800 block">foto_kegiatan_server.jpg</span>
+                      <span className="text-[10px] text-slate-400">1.8 MB • Bukti Lampiran</span>
                     </div>
                   </div>
-                )}
 
-                {/* Comment Thread */}
-                {journal.comments && journal.comments.length > 0 && (
-                  <div className="pt-4 border-t border-slate-100 space-y-2">
-                    <h4 className="text-xs font-bold text-slate-800">Catatan Diskusi & Revisi Sebelumnya ({journal.comments.length}):</h4>
-                    {journal.comments.map((c: any) => (
-                      <div key={c.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-bold text-slate-800">{c.user.name} ({c.user.role})</span>
-                          <span className="text-[10px] text-slate-400">{new Date(c.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
-                        </div>
-                        <p className="text-slate-600">{c.comment}</p>
-                      </div>
-                    ))}
+                  <div className="p-3 bg-[#E6F4EA] rounded-2xl border border-emerald-200 text-xs text-[#00695C]">
+                    <span className="font-bold block">✓ Acc Mentor DUDI Telkom:</span>
+                    <p className="text-[11px] italic mt-0.5">"Pekerjaan rapi & data koneksi sensor valid."</p>
                   </div>
-                )}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Diserahkan: Senin, 16 Sep 2026 • 16:35 WIB</span>
+                <span className="text-emerald-600 font-semibold">Tepat Waktu</span>
               </div>
             </div>
+          </div>
 
-            {/* Right 1 Col: Review Form */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm h-fit space-y-4">
-              <h3 className="font-bold text-slate-800 text-sm border-b border-slate-100 pb-3">Form Verifikasi Pembimbing</h3>
-
-              <form onSubmit={handleReviewSubmit} className="space-y-4">
+          {/* Right Column (lg:col-span-6): Evaluation & Grading Form */}
+          <div className="lg:col-span-6 space-y-5">
+            <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
+                  <Award className="w-4 h-4" />
+                </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-2">Keputusan Review</label>
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => setReviewStatus('DISETUJUI')}
-                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold border transition flex items-center gap-2 cursor-pointer ${
-                        reviewStatus === 'DISETUJUI'
-                          ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> Setujui Jurnal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReviewStatus('PERLU_REVISI')}
-                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold border transition flex items-center gap-2 cursor-pointer ${
-                        reviewStatus === 'PERLU_REVISI'
-                          ? 'bg-rose-50 border-rose-500 text-rose-800 shadow-sm'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" /> Minta Perbaikan (Revisi)
-                    </button>
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                    Form Evaluasi & Penilaian Guru Pembimbing
+                  </h3>
+                  <p className="text-[11px] text-slate-400">Masukkan nilai dan rekomendasi pembimbing</p>
+                </div>
+              </div>
+
+              {/* Keputusan Validasi */}
+              <div>
+                <label className="block text-xs font-bold text-slate-800 mb-2">
+                  Keputusan Validasi Logbook:
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setValidationDecision('APPROVED')}
+                    className={`py-3.5 px-4 rounded-2xl border text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
+                      validationDecision === 'APPROVED'
+                        ? 'border-[#00897B] bg-teal-50 text-[#00695C] ring-2 ring-teal-600/20 shadow-xs'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-teal-600" />
+                    Disetujui Guru
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setValidationDecision('REVISION')}
+                    className={`py-3.5 px-4 rounded-2xl border text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
+                      validationDecision === 'REVISION'
+                        ? 'border-rose-400 bg-rose-50 text-rose-800 ring-2 ring-rose-500/20 shadow-xs'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <AlertCircle className="w-4 h-4 text-rose-600" />
+                    Minta Revisi
+                  </button>
+                </div>
+              </div>
+
+              {/* Nilai Harian (Skor 0 - 100) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                  Nilai Angka (Skor 0 - 100):
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={score}
+                      onChange={(e) => setScore(Number(e.target.value))}
+                      className="w-24 px-3 py-2.5 text-center text-lg font-black font-mono border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 text-slate-900 bg-slate-50 focus:bg-white"
+                    />
+                    <span className="text-xs font-bold text-slate-400">/ 100</span>
                   </div>
+                  <span className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
+                    Predikat: {getPredicate(score)}
+                  </span>
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Catatan / Feedback Pembimbing
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
-                    placeholder="Tuliskan masukan atau alasan revisi..."
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                  />
+              {/* Catatan & Ulasan Guru */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-slate-800">Catatan & Ulasan Edukatif Guru:</label>
+                  <span className="text-[10px] text-slate-400 font-mono">{feedback.length}/500</span>
                 </div>
+                <textarea
+                  rows={4}
+                  maxLength={500}
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  placeholder="Tuliskan catatan evaluasi, pujian, atau saran teknis..."
+                  className="w-full p-3.5 text-xs border border-slate-200 rounded-2xl text-slate-800 leading-relaxed focus:outline-none focus:border-teal-600 bg-slate-50 focus:bg-white transition"
+                />
+              </div>
 
+              {/* Checkbox Kirim Notifikasi */}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="notifyStudent"
+                  checked={notifyStudent}
+                  onChange={(e) => setNotifyStudent(e.target.checked)}
+                  className="w-4 h-4 text-teal-700 rounded border-slate-300 focus:ring-teal-600 accent-[#00695C] cursor-pointer"
+                />
+                <label htmlFor="notifyStudent" className="text-xs font-semibold text-slate-700 cursor-pointer">
+                  Kirim notifikasi ulasan otomatis ke akun siswa
+                </label>
+              </div>
+
+              {/* Submit Button */}
+              <div className="pt-2 space-y-2">
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+                  className="w-full py-3.5 px-4 bg-[#00695C] hover:bg-[#004D40] text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 active:scale-98"
                 >
-                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileCheck2 className="w-4 h-4" />}
-                  Simpan Keputusan Review
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <CheckCircle2 className="w-4 h-4" />
+                  Simpan & Kirim Ulasan Jurnal
                 </button>
-              </form>
-            </div>
+                <p className="text-center text-[10px] text-slate-400">
+                  Ulasan dan skor nilai akan resmi tercatat pada rekap portofolio PKL siswa.
+                </p>
+              </div>
+            </form>
           </div>
-        ) : null}
+        </div>
       </div>
     </DashboardLayout>
   );

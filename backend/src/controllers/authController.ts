@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma from '../config/prisma.js';
 import { AuthRequest } from '../middleware/auth.js';
+import { Role } from '@prisma/client';
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -209,12 +210,19 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
 
 export const getDemoAccounts = async (_req: Request, res: Response): Promise<void> => {
   try {
+    const superAdmin = await prisma.user.findFirst({
+      where: { role: Role.SUPER_ADMIN },
+      select: { name: true, email: true, username: true, role: true },
+    });
+
     const demoUsers = [
-      { role: 'SUPER_ADMIN', name: 'Super Administrator', email: 'superadmin@smk.sch.id', pass: 'admin123', label: 'Super Admin Sistem' },
-      { role: 'ADMIN_PKL', name: 'Drs. H. Mulyono', email: 'admin.pkl@smk.sch.id', pass: 'admin123', label: 'Koordinator Admin PKL' },
-      { role: 'TEACHER', name: 'Budi Santoso, M.Kom', email: 'budi.santoso@smk.sch.id', pass: 'guru123', label: 'Guru Pembimbing Sekolah' },
-      { role: 'COMPANY_SUPERVISOR', name: 'Rian Pratama (PT Telkom)', email: 'rian.pratama@telkom.co.id', pass: 'dudi123', label: 'Pembimbing Industri (DUDI)' },
-      { role: 'STUDENT', name: 'Ahmad Fauzi (XII RPL 1)', email: 'ahmad.fauzi@siswa.smk.sch.id', pass: 'siswa123', label: 'Siswa Peserta PKL' },
+      {
+        role: 'SUPER_ADMIN',
+        name: superAdmin?.name || 'Super Administrator',
+        email: superAdmin?.email || 'superadmin@smk.sch.id',
+        pass: 'admin123',
+        label: 'Super Admin Sistem',
+      },
     ];
 
     res.json({

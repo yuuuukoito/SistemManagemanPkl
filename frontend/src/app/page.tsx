@@ -3,8 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
-import { Loader2, ArrowRight } from 'lucide-react';
-import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -27,21 +26,22 @@ export default function Home() {
   }, [user, loading, router]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-white gap-4 p-6">
-      <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
-      </div>
-      <div className="text-center space-y-1">
-        <p className="text-sm font-semibold text-slate-200">Mengarahkan ke Portal PKL...</p>
-        <p className="text-xs text-slate-400">Mohon tunggu sebentar atau klik tombol di bawah</p>
-      </div>
-      <Link
-        href="/login"
-        className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-indigo-600/30"
+    <div className="min-h-screen bg-[#042f2c] flex flex-col items-center justify-center p-6 text-white">
+      <div
+        className="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-2xl font-black mb-4 shadow-lg shadow-emerald-950/40"
+        style={{ background: 'linear-gradient(135deg, #10B981 0%, #0D9488 50%, #00695C 100%)' }}
       >
-        Buka Halaman Login <ArrowRight className="w-3.5 h-3.5" />
-      </Link>
+        <span className="flex items-baseline">
+          P<span className="w-1.5 h-1.5 rounded-full bg-white ml-0.5 mb-1 inline-block"></span>
+        </span>
+      </div>
+      <div className="flex items-center gap-2.5 text-teal-200 text-sm font-semibold">
+        <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
+        <span>Memuat PantauPKL...</span>
+      </div>
     </div>
   );
 }
+
+
 

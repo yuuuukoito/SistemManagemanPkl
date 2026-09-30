@@ -99,12 +99,7 @@ export const createTeacher = async (req, res) => {
             },
             include: { user: true },
         });
-        // Auto-link any existing unassigned placements to this teacher
-        await prisma.placement.updateMany({
-            where: { teacherId: null },
-            data: { teacherId: teacher.id },
-        });
-        res.status(201).json({ success: true, message: 'Data guru pembimbing berhasil ditambahkan dan dihubungkan ke penempatan siswa.', data: teacher });
+        res.status(201).json({ success: true, message: 'Data guru pembimbing berhasil ditambahkan.', data: teacher });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal menambahkan guru.', error: error.message });

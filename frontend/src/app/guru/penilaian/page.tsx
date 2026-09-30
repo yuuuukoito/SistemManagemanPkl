@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
-import { Award, CheckCircle2, Edit, Save, Loader2, User, Building2 } from 'lucide-react';
+import { Award, CheckCircle2, Edit, Save, Loader2, User, Building2, Star, ShieldCheck, GraduationCap } from 'lucide-react';
 
 export default function GuruPenilaianPage() {
   const [placements, setPlacements] = useState<any[]>([]);
@@ -12,12 +12,12 @@ export default function GuruPenilaianPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
 
-  // Rubrik Penilaian Sekolah
+  // Rubrik Penilaian Sekolah (40% Bobot)
   const defaultAspects = [
-    { aspectName: 'Kedisiplinan & Presensi Kehadiran', score: 85, weight: 0.25, notes: 'Kehadiran di tempat PKL' },
-    { aspectName: 'Kelengkapan & Ketepatan Jurnal Harian', score: 90, weight: 0.25, notes: 'Ketertiban mengisi jurnal' },
-    { aspectName: 'Sikap, Etika & Komunikasi', score: 88, weight: 0.25, notes: 'Santun dan komunikatif' },
-    { aspectName: 'Penyusunan Laporan Akhir PKL', score: 85, weight: 0.25, notes: 'Struktur dan kelengkapan naskah' },
+    { aspectName: 'Kedisiplinan & Presensi Kehadiran', score: 88, weight: 0.25, notes: 'Kehadiran dan kepatuhan jam kerja DUDI' },
+    { aspectName: 'Kelengkapan & Ketepatan Jurnal Harian', score: 92, weight: 0.25, notes: 'Ketertiban mengisi logbook harian' },
+    { aspectName: 'Sikap, Etika & Komunikasi', score: 90, weight: 0.25, notes: 'Santun, beretika, dan komunikatif di industri' },
+    { aspectName: 'Penyusunan Naskah Laporan Akhir PKL', score: 85, weight: 0.25, notes: 'Struktur dan kelengkapan dokumentasi' },
   ];
 
   const [aspects, setAspects] = useState<any[]>(defaultAspects);
@@ -72,6 +72,13 @@ export default function GuruPenilaianPage() {
   }
   const calculatedFinalScore = totalWeight > 0 ? Number((totalScoreTimesWeight / totalWeight).toFixed(2)) : 0;
 
+  const getPredikat = (score: number) => {
+    if (score >= 90) return { label: 'Sangat Baik (A)', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
+    if (score >= 80) return { label: 'Baik (B+)', color: 'text-teal-700 bg-teal-50 border-teal-200' };
+    if (score >= 70) return { label: 'Cukup (B)', color: 'text-amber-700 bg-amber-50 border-amber-200' };
+    return { label: 'Kurang (C)', color: 'text-rose-700 bg-rose-50 border-rose-200' };
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlacement) return;
@@ -86,7 +93,7 @@ export default function GuruPenilaianPage() {
     });
 
     if (res.success) {
-      setMessage('Penilaian sekolah berhasil disimpan!');
+      setMessage('Penilaian aspek sekolah berhasil disimpan!');
     } else {
       setMessage(res.message || 'Gagal menyimpan penilaian.');
     }
@@ -96,77 +103,119 @@ export default function GuruPenilaianPage() {
   return (
     <DashboardLayout allowedRoles={['TEACHER', 'ADMIN_PKL', 'SUPER_ADMIN']}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Lembar Penilaian Aspek Sekolah</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Input nilai aspek bimbingan sekolah: kedisiplinan, kerapian jurnal, etika, dan penyusunan laporan PKL (Bobot 40%).
-          </p>
+        {/* Header matching Page 18 & 22 */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Penilaian Aspek Sekolah (Guru Pembimbing)
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Input penilaian kedisiplinan, kerapian logbook harian, sikap/etika, dan naskah laporan PKL (Bobot 40% Nilai Akhir).
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200/80 text-[#00695C] text-xs font-bold flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5" /> Bobot Sekolah: 40% • DUDI: 60%
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Siswa Selector */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-            <h3 className="font-bold text-slate-800 text-sm">Pilih Siswa PKL</h3>
-            <div className="space-y-2">
-              {placements.map((p) => {
-                const isSelected = selectedPlacement?.id === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => handleSelectPlacement(p)}
-                    className={`w-full p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
-                      isSelected
-                        ? 'bg-indigo-50 border-indigo-500 text-indigo-900 shadow-sm'
-                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-bold text-xs">{p.student.user.name}</div>
-                      <div className="text-[11px] text-slate-500">{p.company.name}</div>
-                    </div>
-                    {isSelected && <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />}
-                  </button>
-                );
-              })}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-slate-900 text-sm">Daftar Siswa Bimbingan</h3>
+              <span className="text-[11px] font-bold text-slate-400">{placements.length} Siswa</span>
+            </div>
+
+            <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+              {loading ? (
+                <div className="py-8 text-center text-slate-400">
+                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#00695C]" />
+                  Memuat data siswa...
+                </div>
+              ) : (
+                placements.map((p) => {
+                  const isSelected = selectedPlacement?.id === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => handleSelectPlacement(p)}
+                      className={`w-full p-3 rounded-xl border text-left transition flex items-center justify-between cursor-pointer ${
+                        isSelected
+                          ? 'bg-teal-50/80 border-[#00695C] text-[#042F2C] shadow-xs'
+                          : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-[#00695C] text-white'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {(p.student?.user?.name || 'S')[0]}
+                        </div>
+                        <div>
+                          <div className="font-black text-xs text-slate-900">{p.student?.user?.name}</div>
+                          <div className="text-[10px] text-slate-500 font-medium">{p.company?.name}</div>
+                        </div>
+                      </div>
+                      {isSelected && <CheckCircle2 className="w-4 h-4 text-[#00695C] shrink-0" />}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
 
           {/* Grading Form */}
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
             {selectedPlacement ? (
               <form onSubmit={handleSave} className="space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">{selectedPlacement.student.user.name}</h3>
-                    <p className="text-xs text-slate-500">
-                      {selectedPlacement.student.className} • NIS: {selectedPlacement.student.nis} • {selectedPlacement.company.name}
+                    <h3 className="font-black text-slate-900 text-base">{selectedPlacement.student?.user?.name}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {selectedPlacement.student?.className} • NIS: {selectedPlacement.student?.nis} • {selectedPlacement.company?.name}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase">Nilai Akhir Sekolah</span>
-                    <div className="text-2xl font-black text-indigo-600 font-mono">
-                      {calculatedFinalScore}
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-black border ${getPredikat(calculatedFinalScore).color}`}
+                    >
+                      Predikat: {getPredikat(calculatedFinalScore).label}
+                    </span>
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">NILAI AKHIR</span>
+                      <div className="text-2xl font-black text-[#00695C] font-mono leading-none">
+                        {calculatedFinalScore}
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {message && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     {message}
                   </div>
                 )}
 
                 <div className="space-y-4">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Rincian Aspek Penilaian Sekolah
+                  <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    Rubrik Penilaian Aspek Sekolah
                   </h4>
 
                   {aspects.map((asp, idx) => (
-                    <div key={idx} className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
+                    <div key={idx} className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-slate-800">{asp.aspectName}</span>
-                        <span className="text-[10px] text-slate-400 font-bold bg-white px-2 py-0.5 rounded border border-slate-200">
+                        <div>
+                          <span className="font-bold text-xs text-slate-900 block">{asp.aspectName}</span>
+                          <span className="text-[10px] text-slate-500">{asp.notes}</span>
+                        </div>
+                        <span className="text-[10px] text-teal-800 font-bold bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200/60">
                           Bobot: {(Number(asp.weight) * 100).toFixed(0)}%
                         </span>
                       </div>
@@ -179,7 +228,7 @@ export default function GuruPenilaianPage() {
                           step="1"
                           value={asp.score}
                           onChange={(e) => handleScoreChange(idx, Number(e.target.value))}
-                          className="flex-1 accent-indigo-600 cursor-pointer"
+                          className="flex-1 accent-[#00695C] cursor-pointer"
                         />
                         <div className="w-16">
                           <input
@@ -188,7 +237,7 @@ export default function GuruPenilaianPage() {
                             max="100"
                             value={asp.score}
                             onChange={(e) => handleScoreChange(idx, Number(e.target.value))}
-                            className="w-full px-2.5 py-1 text-xs font-mono font-bold text-center bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500"
+                            className="w-full px-2 py-1 text-xs font-mono font-bold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                           />
                         </div>
                       </div>
@@ -197,15 +246,15 @@ export default function GuruPenilaianPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Catatan Evaluasi / Feedback Guru Pembimbing
                   </label>
                   <textarea
                     rows={3}
                     value={feedback}
                     onChange={(e) => setFeedback(e.target.value)}
-                    placeholder="Berikan masukan menyeluruh atas kinerja dan laporan PKL siswa..."
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                    placeholder="Berikan masukan menyeluruh atas etika, kedisiplinan dan naskah laporan PKL siswa..."
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                   />
                 </div>
 
@@ -213,7 +262,7 @@ export default function GuruPenilaianPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+                    className="px-6 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
                   >
                     {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                     Simpan Nilai Sekolah
@@ -221,7 +270,7 @@ export default function GuruPenilaianPage() {
                 </div>
               </form>
             ) : (
-              <p className="text-xs text-slate-400 py-12 text-center">Pilih siswa di sebelah kiri untuk menilai.</p>
+              <p className="text-xs text-slate-400 py-16 text-center">Pilih siswa di sebelah kiri untuk mulai mengisi rubrik penilaian.</p>
             )}
           </div>
         </div>

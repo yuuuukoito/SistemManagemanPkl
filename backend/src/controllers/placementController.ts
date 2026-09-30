@@ -80,12 +80,11 @@ export const getAllPlacements = async (req: AuthRequest, res: Response): Promise
       const supervisor = await prisma.companySupervisor.findUnique({
         where: { id: req.user.companySupervisorId },
       });
-      const supervisorCompanyId = supervisor?.companyId;
-
-      where.OR = [
-        { companySupervisorId: req.user.companySupervisorId },
-        ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
-      ];
+      if (supervisor?.companyId) {
+        where.companyId = supervisor.companyId;
+      } else {
+        where.companySupervisorId = req.user.companySupervisorId;
+      }
     } else if (req.user?.role === Role.TEACHER && req.user.teacherId) {
       where.OR = [
         { teacherId: req.user.teacherId },
@@ -151,24 +150,17 @@ export const createPlacement = async (req: Request, res: Response): Promise<void
     let createdPlacementsCount = 0;
     let skippedCount = 0;
 
-    // Check if teacher exists if none specified
-    let targetTeacherId = teacherId ? Number(teacherId) : null;
-    if (!targetTeacherId) {
-      const defaultTeacher = await prisma.teacher.findFirst({ orderBy: { id: 'asc' } });
-      if (defaultTeacher) {
-        targetTeacherId = defaultTeacher.id;
-      }
-    }
+    // Only assign teacher if explicitly specified by user
+    const targetTeacherId = teacherId ? Number(teacherId) : null;
 
-    // Check if company has an existing supervisor if none specified
+    // Only assign supervisor if explicitly specified by user and belongs to company
     let targetSupervisorId = companySupervisorId ? Number(companySupervisorId) : null;
-    if (!targetSupervisorId && companyId) {
-      const existingSupervisor = await prisma.companySupervisor.findFirst({
-        where: { companyId: Number(companyId) },
-        orderBy: { id: 'asc' },
+    if (targetSupervisorId && companyId) {
+      const supervisor = await prisma.companySupervisor.findUnique({
+        where: { id: targetSupervisorId },
       });
-      if (existingSupervisor) {
-        targetSupervisorId = existingSupervisor.id;
+      if (supervisor && supervisor.companyId !== Number(companyId)) {
+        targetSupervisorId = null;
       }
     }
 

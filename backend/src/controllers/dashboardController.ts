@@ -106,38 +106,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         });
       }
 
-      if (placement) {
-        // Dynamic fallback & auto-linking if teacher is null on placement
-        if (!placement.teacher) {
-          const defaultTeacher = await prisma.teacher.findFirst({
-            include: { user: true },
-            orderBy: { id: 'asc' },
-          });
-          if (defaultTeacher) {
-            (placement as any).teacher = defaultTeacher;
-            await prisma.placement.update({
-              where: { id: placement.id },
-              data: { teacherId: defaultTeacher.id },
-            }).catch(() => {});
-          }
-        }
-
-        // Dynamic fallback & auto-linking if companySupervisor is null on placement
-        if (!placement.companySupervisor) {
-          const supervisor = await prisma.companySupervisor.findFirst({
-            where: { companyId: placement.companyId },
-            include: { user: true },
-            orderBy: { id: 'asc' },
-          });
-          if (supervisor) {
-            (placement as any).companySupervisor = supervisor;
-            await prisma.placement.update({
-              where: { id: placement.id },
-              data: { companySupervisorId: supervisor.id },
-            }).catch(() => {});
-          }
-        }
-      }
+      // Do not auto-mutate placements in background. Placements are managed exclusively by admin.
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -262,16 +231,35 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
     if (role === Role.COMPANY_SUPERVISOR && companySupervisorId) {
       const supervisor = await prisma.companySupervisor.findUnique({
         where: { id: companySupervisorId },
+        include: {
+          company: true,
+          user: { select: { id: true, name: true, email: true, phone: true } },
+        },
       });
 
       const supervisorCompanyId = supervisor?.companyId;
 
+      if (!supervisorCompanyId) {
+        res.json({
+          success: true,
+          data: {
+            role,
+            supervisor,
+            company: null,
+            totalInterns: 0,
+            pendingReviewCount: 0,
+            todayStats: { hadir: 0, terlambat: 0, totalHadir: 0, izin: 0, sakit: 0, totalIzinSakit: 0, belumHadir: 0 },
+            interns: [],
+            pendingJournals: [],
+          },
+        });
+        return;
+      }
+
+      // Strictly only students placed at this supervisor's company
       const placementCondition: any = {
-        OR: [
-          { companySupervisorId },
-          ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
-        ],
-        status: 'BERJALAN',
+        companyId: supervisorCompanyId,
+        status: { in: ['BERJALAN', 'DISETUJUI'] },
       };
 
       const myInterns = await prisma.placement.findMany({
@@ -288,8 +276,54 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
             },
           },
         },
+        orderBy: {
+          student: { user: { name: 'asc' } },
+        },
       });
 
+      // Today's date range (midnight to midnight)
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      const studentIds = myInterns.map((p) => p.studentId);
+
+      const todayAttendances = await prisma.attendance.findMany({
+        where: {
+          studentId: { in: studentIds },
+          date: { gte: today, lt: tomorrow },
+        },
+      });
+
+      const attendanceMap = new Map<number, any>();
+      for (const att of todayAttendances) {
+        attendanceMap.set(att.studentId, att);
+      }
+
+      let hadirCount = 0;
+      let terlambatCount = 0;
+      let izinCount = 0;
+      let sakitCount = 0;
+
+      for (const att of todayAttendances) {
+        if (att.status === 'HADIR') hadirCount++;
+        else if (att.status === 'TERLAMBAT') terlambatCount++;
+        else if (att.status === 'IZIN') izinCount++;
+        else if (att.status === 'SAKIT') sakitCount++;
+      }
+
+      const totalHadirDanTerlambat = hadirCount + terlambatCount;
+      const totalIzinSakit = izinCount + sakitCount;
+      const belumHadirCount = Math.max(0, myInterns.length - (totalHadirDanTerlambat + totalIzinSakit));
+
+      // Attach real today attendance to each intern
+      const internsWithAttendance = myInterns.map((p) => ({
+        ...p,
+        todayAttendance: attendanceMap.get(p.studentId) || null,
+      }));
+
+      // Only pending journals from interns in this company
       const pendingJournals = await prisma.dailyJournal.findMany({
         where: {
           placement: placementCondition,
@@ -297,6 +331,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         },
         include: {
           student: { include: { user: true } },
+          placement: { include: { company: true } },
         },
         orderBy: [
           { date: 'desc' },
@@ -310,9 +345,20 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
         success: true,
         data: {
           role,
+          supervisor,
+          company: supervisor.company,
           totalInterns: myInterns.length,
           pendingReviewCount: pendingJournals.length,
-          interns: myInterns,
+          todayStats: {
+            hadir: hadirCount,
+            terlambat: terlambatCount,
+            totalHadir: totalHadirDanTerlambat,
+            izin: izinCount,
+            sakit: sakitCount,
+            totalIzinSakit,
+            belumHadir: belumHadirCount,
+          },
+          interns: internsWithAttendance,
           pendingJournals,
         },
       });

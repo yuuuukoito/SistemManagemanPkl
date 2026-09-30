@@ -46,6 +46,22 @@ export const getAllStudents = async (req: Request, res: Response): Promise<void>
   }
 };
 
+export const getStudentClasses = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const classes = await prisma.student.findMany({
+      select: { className: true },
+      distinct: ['className'],
+      orderBy: { className: 'asc' },
+    });
+    const classList = classes
+      .map((c) => c.className?.trim())
+      .filter((c): c is string => Boolean(c));
+    res.json({ success: true, data: classList });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal mengambil daftar kelas.', error: error.message });
+  }
+};
+
 export const getStudentById = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;

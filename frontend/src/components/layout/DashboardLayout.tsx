@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, UserRole } from '@/lib/authContext';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
+import { MobileBottomNav } from './MobileBottomNav';
 import { Loader2 } from 'lucide-react';
 
 interface DashboardLayoutProps {
@@ -22,7 +23,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
       if (!user) {
         router.replace('/login');
       } else if (allowedRoles && !allowedRoles.includes(user.role)) {
-        // Redirect unauthorized roles to their respective dashboards
         if (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN_PKL') {
           router.replace('/admin/dashboard');
         } else if (user.role === 'STUDENT') {
@@ -40,24 +40,24 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-900 text-white gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
-        <p className="text-sm font-medium text-slate-300">Memuat data pengguna...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#042f2c] text-white gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-teal-400" />
+        <p className="text-xs font-semibold text-teal-200">Memuat data PantauPKL...</p>
       </div>
     );
   }
 
   if (!user || (allowedRoles && !allowedRoles.includes(user.role))) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-900 text-white gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
-        <p className="text-sm font-medium text-slate-300">Mengarahkan ke halaman...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#042f2c] text-white gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-teal-400" />
+        <p className="text-xs font-semibold text-teal-200">Mengarahkan ke halaman...</p>
       </div>
     );
   }
 
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
+    <div className="h-screen w-full flex flex-col bg-[#F4F8F6] text-slate-900 overflow-hidden">
       <Navbar
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
         isMobileSidebarOpen={isMobileSidebarOpen}
@@ -67,10 +67,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
           isOpenMobile={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
-        <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto max-w-7xl w-full">
+        <main className="flex-1 p-3 sm:p-6 md:p-8 overflow-y-auto w-full max-w-[1600px] mx-auto pb-20 md:pb-8">
           {children}
         </main>
       </div>
+
+      {/* Bottom Navigation for mobile view */}
+      <MobileBottomNav />
     </div>
   );
 };

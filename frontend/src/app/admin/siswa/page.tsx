@@ -3,19 +3,42 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
-import { Search, Plus, Trash2, Edit, CheckCircle2, User, Phone, MapPin, X, Loader2, FileSpreadsheet } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  Trash2,
+  Edit,
+  CheckCircle2,
+  User,
+  Phone,
+  MapPin,
+  X,
+  Loader2,
+  FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { CsvImportModal } from '@/components/common/CsvImportModal';
+import { useToast } from '@/lib/toastContext';
 
 export default function AdminSiswaPage() {
+  const { showToast } = useToast();
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterClass, setFilterClass] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [availableClasses, setAvailableClasses] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 32;
 
   // Form State
   const [formData, setFormData] = useState({
@@ -30,20 +53,14 @@ export default function AdminSiswaPage() {
     status: 'AKTIF',
   });
 
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
-
-  const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
-    if (confirm(`Apakah Anda yakin ingin menghapus ${selectedIds.length} data siswa yang dipilih?`)) {
-      const res = await api.post('/students/bulk-delete', { ids: selectedIds });
-      if (res.success) {
-        setSelectedIds([]);
-        loadStudents();
-      } else {
-        alert(res.message || 'Gagal menghapus data siswa massal.');
+  const loadClasses = async () => {
+    try {
+      const res = await api.get('/students/classes');
+      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+        setAvailableClasses(res.data);
       }
+    } catch (err) {
+      console.error('Failed to load classes:', err);
     }
   };
 
@@ -53,15 +70,33 @@ export default function AdminSiswaPage() {
     if (filterClass) query += `&className=${encodeURIComponent(filterClass)}`;
 
     const res = await api.get(`/students${query}`);
-    if (res.success && res.data) {
+    if (res.success && Array.isArray(res.data)) {
       setStudents(res.data);
+    } else {
+      setStudents([]);
     }
     setLoading(false);
   };
 
   useEffect(() => {
+    loadClasses();
+  }, []);
+
+  useEffect(() => {
     loadStudents();
-  }, [filterClass]);
+  }, [filterClass, filterStatus]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterClass, filterStatus, sortOrder]);
+
+  // Dynamic distinct classes combined from DB master and loaded students
+  const classOptions = Array.from(
+    new Set([
+      ...availableClasses,
+      ...students.map((s) => s.className?.trim()).filter(Boolean),
+    ])
+  ).sort();
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,13 +106,16 @@ export default function AdminSiswaPage() {
   const handleOpenAdd = () => {
     setIsEditing(false);
     setSelectedId(null);
+    const defaultClass = classOptions.length > 0 ? classOptions[0] : 'XII RPL 1';
     setFormData({
       name: '',
       email: '',
       nis: '',
       nisn: '',
-      className: 'XII RPL 1',
-      major: 'Rekayasa Perangkat Lunak',
+      className: defaultClass,
+      major: defaultClass.toUpperCase().includes('TKJ')
+        ? 'Teknik Komputer & Jaringan'
+        : 'Rekayasa Perangkat Lunak',
       contact: '',
       address: '',
       status: 'AKTIF',
@@ -89,8 +127,8 @@ export default function AdminSiswaPage() {
     setIsEditing(true);
     setSelectedId(s.id);
     setFormData({
-      name: s.user.name,
-      email: s.user.email,
+      name: s.user?.name || '',
+      email: s.user?.email || '',
       nis: s.nis,
       nisn: s.nisn,
       className: s.className,
@@ -116,9 +154,11 @@ export default function AdminSiswaPage() {
 
     if (res.success) {
       setShowModal(false);
+      showToast('success', isEditing ? 'Data siswa berhasil diperbarui!' : 'Data siswa baru berhasil ditambahkan!');
       loadStudents();
+      loadClasses();
     } else {
-      setMessage(res.message || 'Terjadi kesalahan.');
+      showToast('error', res.message || 'Terjadi kesalahan saat menyimpan data.');
     }
     setSubmitting(false);
   };
@@ -127,68 +167,114 @@ export default function AdminSiswaPage() {
     if (confirm(`Apakah Anda yakin ingin menghapus data siswa ${name}?`)) {
       const res = await api.delete(`/students/${id}`);
       if (res.success) {
+        showToast('success', `Data siswa ${name} berhasil dihapus.`);
         loadStudents();
+        loadClasses();
       } else {
-        alert(res.message || 'Gagal menghapus siswa.');
+        showToast('error', res.message || 'Gagal menghapus data siswa.');
       }
     }
   };
 
+  const filteredStudents = students.filter((s) => {
+    if (search) {
+      const q = search.toLowerCase();
+      const matchName = s.user?.name?.toLowerCase().includes(q);
+      const matchNis = s.nis?.includes(q) || s.nisn?.includes(q);
+      const matchEmail = s.user?.email?.toLowerCase().includes(q);
+      if (!matchName && !matchNis && !matchEmail) return false;
+    }
+    if (filterStatus) {
+      if (filterStatus === 'AKTIF' && s.status !== 'AKTIF PKL' && s.status !== 'PKL') return false;
+      if (filterStatus === 'BELUM' && s.status !== 'Belum Ditempatkan') return false;
+    }
+    return true;
+  });
+
+  // Sort students alphabetically A-Z or Z-A
+  const sortedStudents = [...filteredStudents].sort((a, b) => {
+    const nameA = (a.user?.name || '').trim().toLowerCase();
+    const nameB = (b.user?.name || '').trim().toLowerCase();
+    return sortOrder === 'asc'
+      ? nameA.localeCompare(nameB, 'id', { sensitivity: 'base' })
+      : nameB.localeCompare(nameA, 'id', { sensitivity: 'base' });
+  });
+
+  // 32 items per page pagination
+  const totalPages = Math.ceil(sortedStudents.length / ITEMS_PER_PAGE) || 1;
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, sortedStudents.length);
+  const paginatedStudents = sortedStudents.slice(startIndex, endIndex);
+
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Title & Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Title & Action Buttons matching Page 31 */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Master Data Siswa PKL</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Master Data Siswa PKL</h1>
             <p className="text-xs text-slate-500 mt-1">
-              Kelola data identitas siswa, kelas, NIS/NISN, serta riwayat penempatan industri.
+              Kelola data identitas siswa, kelas, NIS/NISN, serta status riwayat penempatan industri.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={() => setShowImportModal(true)}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+              className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
             >
-              <FileSpreadsheet className="w-4 h-4" /> Import Massal (CSV)
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Import Massal (CSV)
             </button>
             <button
               onClick={handleOpenAdd}
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+              className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
             >
-              <Plus className="w-4 h-4" /> Tambah Siswa Baru
+              <Plus className="w-4 h-4" /> + Tambah Siswa Baru
             </button>
           </div>
         </div>
 
-        {/* Filter & Search Bar */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-80">
+        {/* Search & Filter Bar matching Page 31 */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+          <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-96">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama, NIS, atau email..."
-              className="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition"
+              placeholder="Cari nama siswa, NIS/NISN, atau email..."
+              className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </form>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+            >
+              <option value="">Semua Status</option>
+              <option value="AKTIF">Aktif PKL</option>
+              <option value="BELUM">Belum Ditempatkan</option>
+            </select>
+
             <select
               value={filterClass}
               onChange={(e) => setFilterClass(e.target.value)}
-              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-medium text-slate-700"
+              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
             >
               <option value="">Semua Kelas</option>
-              <option value="XII RPL 1">XII RPL 1</option>
-              <option value="XII RPL 2">XII RPL 2</option>
+              {classOptions.map((cls) => (
+                <option key={cls} value={cls}>
+                  {cls}
+                </option>
+              ))}
             </select>
 
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-bold text-slate-700 cursor-pointer"
+              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
             >
               <option value="asc">Urutkan: A - Z</option>
               <option value="desc">Urutkan: Z - A</option>
@@ -196,42 +282,16 @@ export default function AdminSiswaPage() {
           </div>
         </div>
 
-        {/* Selected Action Bar */}
-        {selectedIds.length > 0 && (
-          <div className="bg-indigo-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
-            <div className="flex items-center gap-2 text-xs font-bold pl-2">
-              <span className="w-6 h-6 rounded-full bg-indigo-500 text-white flex items-center justify-center text-[11px] font-black">
-                {selectedIds.length}
-              </span>
-              <span>Siswa Terpilih</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setSelectedIds([])}
-                className="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer"
-              >
-                Batal Pilihan
-              </button>
-              <button
-                onClick={handleBulkDelete}
-                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Hapus {selectedIds.length} Siswa Terpilih
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Students Table */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {/* Students Table matching Page 31 */}
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[11px] border-b border-slate-200">
+              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3.5 w-10 text-center">
+                  <th className="px-4 py-4 w-10 text-center">
                     <input
                       type="checkbox"
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 cursor-pointer accent-[#00695C]"
                       checked={students.length > 0 && selectedIds.length === students.length}
                       onChange={(e) => {
                         if (e.target.checked) {
@@ -242,43 +302,43 @@ export default function AdminSiswaPage() {
                       }}
                     />
                   </th>
-                  <th className="px-6 py-3.5">Identitas Siswa</th>
-                  <th className="px-6 py-3.5">NIS / NISN</th>
-                  <th className="px-6 py-3.5">Kelas & Jurusan</th>
-                  <th className="px-6 py-3.5">Status PKL</th>
-                  <th className="px-6 py-3.5">Tempat PKL Aktif</th>
-                  <th className="px-6 py-3.5 text-right">Aksi</th>
+                  <th className="px-6 py-4">IDENTITAS SISWA</th>
+                  <th className="px-6 py-4">NIS / NISN</th>
+                  <th className="px-6 py-4">KELAS & JURUSAN</th>
+                  <th className="px-6 py-4">STATUS PKL</th>
+                  <th className="px-6 py-4">TEMPAT PKL AKTIF</th>
+                  <th className="px-6 py-4 text-center">AKSI</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
-                      <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
-                      Memuat data siswa...
+                    <td colSpan={7} className="px-6 py-10 text-center text-slate-400">
+                      <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-teal-600" />
+                      Memuat master data siswa...
                     </td>
                   </tr>
-                ) : students.length === 0 ? (
+                ) : paginatedStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-slate-400">
-                      Tidak ada data siswa yang ditemukan.
+                    <td colSpan={7} className="px-6 py-10 text-center text-slate-400">
+                      Tidak ada data siswa yang cocok dengan filter pencarian.
                     </td>
                   </tr>
                 ) : (
-                  [...students]
-                    .sort((a, b) => {
-                      const nameA = (a.user?.name || '').toLowerCase();
-                      const nameB = (b.user?.name || '').toLowerCase();
-                      return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
-                    })
-                    .map((s) => {
-                    const activePlacement = s.placements?.find((p: any) => p.status === 'BERJALAN');
+                  paginatedStudents.map((s, index) => {
+                    const isPlaced = s.status === 'AKTIF PKL' || s.companyName;
+                    const initial = s.user?.name ? s.user.name.charAt(0) : 'S';
+                    const avatarBg = index % 3 === 0 ? 'bg-teal-800' : index % 3 === 1 ? 'bg-sky-700' : 'bg-amber-700';
+
                     return (
-                      <tr key={s.id} className={`transition ${selectedIds.includes(s.id) ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
+                      <tr
+                        key={s.id}
+                        className={`transition ${selectedIds.includes(s.id) ? 'bg-teal-50/40' : 'hover:bg-slate-50/80'}`}
+                      >
                         <td className="px-4 py-4 text-center">
                           <input
                             type="checkbox"
-                            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                            className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 cursor-pointer accent-[#00695C]"
                             checked={selectedIds.includes(s.id)}
                             onChange={() => {
                               setSelectedIds((prev) =>
@@ -289,52 +349,57 @@ export default function AdminSiswaPage() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
-                              {s.user.name.charAt(0)}
+                            <div className={`w-8 h-8 rounded-full ${avatarBg} text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs`}>
+                              {initial}
                             </div>
                             <div>
-                              <div className="font-bold text-slate-800">{s.user.name}</div>
+                              <div className="font-bold text-slate-900">{s.user.name}</div>
                               <div className="text-[11px] text-slate-400">{s.user.email}</div>
                             </div>
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="font-mono text-slate-700">{s.nis}</span>
+                          <span className="font-mono font-bold text-slate-800">{s.nis}</span>
                           <span className="text-[10px] text-slate-400 block font-mono">{s.nisn}</span>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="font-bold text-slate-700">{s.className}</span>
+                          <span className="font-bold text-slate-800">{s.className}</span>
                           <span className="text-[11px] text-slate-400 block">{s.major}</span>
                         </td>
                         <td className="px-6 py-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                            s.status === 'PKL' ? 'bg-indigo-100 text-indigo-800' :
-                            s.status === 'SELESAI' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
-                          }`}>
-                            {s.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          {activePlacement ? (
-                            <div>
-                              <div className="font-bold text-slate-800">{activePlacement.company.name}</div>
-                              <div className="text-[10px] text-slate-400">{activePlacement.division || 'Divisi Software'}</div>
-                            </div>
+                          {isPlaced ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> AKTIF PKL
+                            </span>
                           ) : (
-                            <span className="text-slate-400 italic">Belum Ditempatkan</span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              ● Belum Ditempatkan
+                            </span>
                           )}
                         </td>
-                        <td className="px-6 py-4 text-right space-x-2">
+                        <td className="px-6 py-4">
+                          {isPlaced ? (
+                            <div>
+                              <p className="font-bold text-slate-900">{s.companyName || 'PT Telkom Indonesia'}</p>
+                              <p className="text-[10px] text-slate-400">
+                                {s.division || 'Divisi IoT & Network'} • Mentor: {s.mentorName || 'Hendra W.'}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 italic text-[11px]">Belum Ditempatkan</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-center space-x-2">
                           <button
                             onClick={() => handleOpenEdit(s)}
-                            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
+                            className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition cursor-pointer"
                             title="Edit Data"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(s.id, s.user.name)}
-                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                             title="Hapus Data"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -347,110 +412,170 @@ export default function AdminSiswaPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Bottom Pagination */}
+          <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500">
+            <div>
+              Menampilkan{' '}
+              <b className="text-slate-800">
+                {sortedStudents.length > 0 ? `${startIndex + 1} - ${endIndex}` : '0'}
+              </b>{' '}
+              dari <b className="text-slate-800">{sortedStudents.length}</b> data siswa PKL terdaftar
+              {sortedStudents.length < students.length && (
+                <span className="text-slate-400"> (total keseluruhan: {students.length})</span>
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safeCurrentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                  title="Halaman Sebelumnya"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page)}
+                      className={`w-8 h-8 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center ${
+                        safeCurrentPage === page
+                          ? 'bg-[#00695C] text-white shadow-xs'
+                          : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={safeCurrentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                  title="Halaman Selanjutnya"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Modal Form Tambah / Edit */}
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-bold text-slate-800 text-base">
+                <h3 className="font-black text-slate-900 text-base">
                   {isEditing ? 'Edit Data Siswa' : 'Tambah Siswa Baru'}
                 </h3>
-                <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600">
+                <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {message && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl">
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl font-bold">
                   {message}
                 </div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
                   <input
                     type="text"
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600"
                     placeholder="Nama lengkap siswa"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">NIS</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">NIS</label>
                     <input
                       type="text"
                       required
                       value={formData.nis}
                       onChange={(e) => setFormData({ ...formData, nis: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                      placeholder="contoh: 21001"
+                      className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600"
+                      placeholder="21001"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">NISN</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">NISN</label>
                     <input
                       type="text"
                       required
                       value={formData.nisn}
                       onChange={(e) => setFormData({ ...formData, nisn: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                      placeholder="contoh: 0061234501"
+                      className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600"
+                      placeholder="0068492011"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email (Opsional)</label>
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                      placeholder="Opsional (otomatis dibuat dari NIS)"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp / HP</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Kelas
+                    </label>
                     <input
                       type="text"
-                      value={formData.contact}
-                      onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                      placeholder="08123456789"
+                      list="classDatalistOptions"
+                      value={formData.className}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        let inferredMajor = formData.major;
+                        if (val.toUpperCase().includes('RPL')) inferredMajor = 'Rekayasa Perangkat Lunak';
+                        else if (val.toUpperCase().includes('TKJ')) inferredMajor = 'Teknik Komputer & Jaringan';
+                        else if (val.toUpperCase().includes('DKV')) inferredMajor = 'Desain Komunikasi Visual';
+                        else if (val.toUpperCase().includes('TBSM')) inferredMajor = 'Teknik & Bisnis Sepeda Motor';
+                        else if (val.toUpperCase().includes('AKL')) inferredMajor = 'Akuntansi Keuangan Lembaga';
+                        setFormData({ ...formData, className: val, major: inferredMajor });
+                      }}
+                      placeholder="Pilih atau ketik kelas..."
+                      className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-800"
+                      required
+                    />
+                    <datalist id="classDatalistOptions">
+                      {classOptions.map((cls) => (
+                        <option key={cls} value={cls} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Jurusan / Keahlian</label>
+                    <input
+                      type="text"
+                      value={formData.major}
+                      onChange={(e) => setFormData({ ...formData, major: e.target.value })}
+                      placeholder="Jurusan / Keahlian"
+                      className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-800"
+                      required
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
-                    <select
-                      value={formData.className}
-                      onChange={(e) => setFormData({ ...formData, className: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                    >
-                      <option value="XII RPL 1">XII RPL 1</option>
-                      <option value="XII RPL 2">XII RPL 2</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Status</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold"
                     >
-                      <option value="AKTIF">AKTIF</option>
-                      <option value="PKL">PKL</option>
-                      <option value="SELESAI">SELESAI</option>
+                      <option value="AKTIF">Aktif PKL</option>
+                      <option value="BELUM">Belum Ditempatkan</option>
+                      <option value="SELESAI">Selesai PKL</option>
                     </select>
                   </div>
                 </div>
@@ -466,7 +591,7 @@ export default function AdminSiswaPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition flex items-center gap-1.5"
+                    className="px-5 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     {isEditing ? 'Simpan Perubahan' : 'Tambahkan Siswa'}
@@ -489,35 +614,22 @@ export default function AdminSiswaPage() {
             { key: 'email', label: 'Email' },
             { key: 'className', label: 'Kelas' },
             { key: 'major', label: 'Jurusan' },
-            { key: 'contact', label: 'No HP' },
-            { key: 'address', label: 'Alamat' },
           ]}
           sampleData={[
             {
-              name: 'Ahmad Fauzi',
+              name: 'Ahmad Pratama',
               nis: '21001',
-              nisn: '0051234567',
+              nisn: '0068492011',
               email: 'ahmad@siswa.smk.sch.id',
-              className: 'XII RPL 1',
-              major: 'Rekayasa Perangkat Lunak',
-              contact: '081234567890',
-              address: 'Jl. Merdeka No. 10',
-            },
-            {
-              name: 'Siti Nurhaliza',
-              nis: '21002',
-              nisn: '0051234568',
-              email: 'siti@siswa.smk.sch.id',
-              className: 'XII RPL 1',
-              major: 'Rekayasa Perangkat Lunak',
-              contact: '081298765432',
-              address: 'Jl. Pemuda No. 45',
+              className: 'XII TKJ 1',
+              major: 'Teknik Komputer & Jaringan',
             },
           ]}
           onImport={(items) => api.post('/students/bulk-import', { items })}
           onSuccess={() => {
             setShowImportModal(false);
             loadStudents();
+            loadClasses();
           }}
         />
       </div>

@@ -186,18 +186,7 @@ export const createCompanySupervisor = async (req: Request, res: Response): Prom
       include: { user: true, company: true },
     });
 
-    // Auto-link any existing unassigned placements at this company to this new mentor
-    await prisma.placement.updateMany({
-      where: {
-        companyId: Number(companyId),
-        companySupervisorId: null,
-      },
-      data: {
-        companySupervisorId: supervisor.id,
-      },
-    });
-
-    res.status(201).json({ success: true, message: 'Pembimbing Industri berhasil ditambahkan dan dihubungkan ke penempatan siswa.', data: supervisor });
+    res.status(201).json({ success: true, message: 'Pembimbing Industri berhasil ditambahkan.', data: supervisor });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Gagal menambahkan pembimbing industri.', error: error.message });
   }

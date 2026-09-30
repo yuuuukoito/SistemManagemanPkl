@@ -1,5 +1,6 @@
 import './globals.css';
 import { AuthProvider } from '@/lib/authContext';
+import { ToastProvider } from '@/lib/toastContext';
 
 export const metadata = {
   title: 'Sistem Manajemen PKL Siswa - SMK RPL Digital Platform',
@@ -14,8 +15,11 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body className="min-h-screen bg-slate-50 antialiased font-sans">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );
 }
+

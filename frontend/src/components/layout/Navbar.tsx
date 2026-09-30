@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
-import { LogOut, User, Bell, Shield, Sparkles, CheckCheck, ExternalLink, X, Trash2, Menu } from 'lucide-react';
+import { PantauLogo } from '@/components/common/PantauLogo';
+import { LogOut, Bell, CheckCheck, X, Trash2, Menu } from 'lucide-react';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -19,7 +20,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
   const notifRef = useRef<HTMLDivElement>(null);
 
-  // Close notification dropdown when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
@@ -55,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
   useEffect(() => {
     loadNotifications();
-    const interval = setInterval(loadNotifications, 15000); // Polling every 15s
+    const interval = setInterval(loadNotifications, 15000);
     return () => clearInterval(interval);
   }, [user]);
 
@@ -84,48 +84,76 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'SUPER_ADMIN':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-200">Super Admin</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            Super Admin
+          </span>
+        );
       case 'ADMIN_PKL':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">Admin PKL</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            Admin PKL
+          </span>
+        );
       case 'TEACHER':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Guru Pembimbing</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#064E3B] border border-emerald-200">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            Guru Pembimbing
+          </span>
+        );
       case 'COMPANY_SUPERVISOR':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">Pembimbing Industri</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+            <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+            Mentor Industri
+          </span>
+        );
       case 'STUDENT':
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">Siswa PKL</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
+            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
+            Siswa PKL
+          </span>
+        );
       default:
         return null;
     }
   };
 
   return (
-    <header className="h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 bg-white/95 backdrop-blur border-b border-slate-200 z-30 transition-all">
+    <header className="h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 bg-white border-b border-slate-200/90 z-30 transition-all shadow-xs">
       <div className="flex items-center gap-2 sm:gap-3">
         {onToggleSidebar && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="p-2 -ml-1 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer"
+            className="p-2 -ml-1 text-slate-600 hover:text-teal-700 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer"
             title={isMobileSidebarOpen ? 'Tutup Menu' : 'Buka Menu'}
           >
             {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         )}
-        <Link href="/" className="flex items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white font-bold text-base sm:text-lg shadow-md shadow-indigo-200">
-            PKL
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="md:hidden">
+            <PantauLogo size="sm" showText={false} />
           </div>
           <div>
-            <h1 className="font-bold text-slate-800 text-xs sm:text-sm tracking-tight leading-tight truncate max-w-[150px] sm:max-w-none">
+            <h1 className="font-bold text-slate-900 text-xs sm:text-sm tracking-tight leading-tight">
               Sistem Manajemen PKL
             </h1>
-            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium hidden sm:block">SMK RPL Digital Platform • 2026</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
+              SMK Digital Platform • Dashboard Pusat 2026
+            </p>
           </div>
-        </Link>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4">
-        <div className="hidden lg:flex items-center gap-2">
+        {/* Role pill badge (matching PDF top bar) */}
+        <div className="hidden sm:flex items-center gap-2">
           {getRoleBadge(user?.role)}
         </div>
 
@@ -134,7 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
           <button
             onClick={() => setShowNotifDropdown(!showNotifDropdown)}
             title="Notifikasi"
-            className="relative p-2 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+            className="relative p-2 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded-xl transition cursor-pointer"
           >
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
@@ -150,7 +178,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-xs text-slate-800">Notifikasi</span>
                   {unreadCount > 0 && (
-                    <span className="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold rounded-full">
+                    <span className="px-2 py-0.5 bg-teal-100 text-teal-800 text-[10px] font-bold rounded-full">
                       {unreadCount} Baru
                     </span>
                   )}
@@ -159,7 +187,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                   {unreadCount > 0 && (
                     <button
                       onClick={handleMarkAllRead}
-                      className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] font-bold text-teal-700 hover:underline flex items-center gap-1 cursor-pointer"
                       title="Tandai semua notifikasi sudah dibaca"
                     >
                       <CheckCheck className="w-3.5 h-3.5" /> Dibaca
@@ -187,21 +215,21 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-8 text-center">Belum ada notifikasi.</p>
+                  <p className="text-xs text-slate-400 py-8 text-center">Belum ada notifikasi baru.</p>
                 ) : (
                   notifications.map((n) => (
                     <div
                       key={n.id}
                       onClick={() => handleNotificationClick(n)}
-                      className={`p-3 text-xs transition cursor-pointer hover:bg-slate-50 flex items-start justify-between gap-2 group ${
-                        !n.isRead ? 'bg-indigo-50/40 font-semibold' : 'text-slate-600'
+                      className={`p-3 text-xs transition cursor-pointer hover:bg-teal-50/40 flex items-start justify-between gap-2 group ${
+                        !n.isRead ? 'bg-teal-50/60 font-semibold' : 'text-slate-600'
                       }`}
                     >
                       <div className="flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-slate-800 text-xs">{n.title}</span>
                           {!n.isRead && (
-                            <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                            <span className="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
                           )}
                         </div>
                         <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{n.message}</p>
@@ -225,29 +253,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
           )}
         </div>
 
-        {/* User Profile & Navigation */}
-        <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
+        {/* User Profile Pill & Logout (matching PDF Page 29 top right) */}
+        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
           <Link
             href="/profil"
             title="Buka Pengaturan Profil"
-            className="flex items-center gap-2.5 hover:opacity-80 transition"
+            className="flex items-center gap-2 hover:opacity-85 transition"
           >
-            <div className="text-right hidden sm:block">
-              <p className="text-xs font-bold text-slate-800 leading-none">{user?.name || 'Pengguna'}</p>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">{user?.email}</p>
+            <div className="w-8 h-8 rounded-full bg-[#00897B] text-white flex items-center justify-center font-bold text-xs shadow-sm">
+              {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
             </div>
-
-            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-700 text-white font-bold text-xs shadow-sm">
-              {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
+            <div className="text-left hidden lg:block leading-tight">
+              <p className="text-xs font-bold text-slate-800">{user?.name || 'Pengguna'}</p>
+              <p className="text-[10px] text-slate-500 truncate max-w-[150px]">{user?.email}</p>
             </div>
           </Link>
 
           <button
             onClick={logout}
-            title="Keluar / Logout"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors border border-rose-200 cursor-pointer ml-1"
+            title="Keluar dari Akun"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-rose-700 bg-slate-50 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer ml-1"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5 text-rose-500" />
             <span className="hidden sm:inline">Keluar</span>
           </button>
         </div>

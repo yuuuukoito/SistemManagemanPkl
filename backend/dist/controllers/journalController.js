@@ -14,13 +14,12 @@ export const getAllJournals = async (req, res) => {
             const supervisor = await prisma.companySupervisor.findUnique({
                 where: { id: req.user.companySupervisorId },
             });
-            const supervisorCompanyId = supervisor?.companyId;
-            where.placement = {
-                OR: [
-                    { companySupervisorId: req.user.companySupervisorId },
-                    ...(supervisorCompanyId ? [{ companyId: supervisorCompanyId }] : []),
-                ],
-            };
+            if (supervisor?.companyId) {
+                where.placement = { companyId: supervisor.companyId };
+            }
+            else {
+                where.placement = { companySupervisorId: req.user.companySupervisorId };
+            }
         }
         else if (req.user?.role === Role.TEACHER && req.user.teacherId) {
             where.placement = {
@@ -177,7 +176,7 @@ export const createJournal = async (req, res) => {
             });
         }
         if (!placement) {
-            res.status(400).json({ success: false, message: 'Anda belum memiliki penempatan PKL aktif.' });
+            res.status(400).json({ success: false, message: 'Anda belum memiliki penempatan PKL aktif. Silakan hubungi koordinator PKL.' });
             return;
         }
         const targetDate = new Date(date);
@@ -542,7 +541,7 @@ export const deleteJournalAttachment = async (req, res) => {
         }
         // Delete file from disk if it exists
         if (attachment.filePath) {
-            const fullPath = path.join(process.cwd(), 'public', attachment.filePath.startsWith('/') ? attachment.filePath.substring(1) : attachment.filePath);
+            const fullPath = path.join(process.cwd(), attachment.filePath.startsWith('/') ? attachment.filePath.substring(1) : attachment.filePath);
             if (fs.existsSync(fullPath)) {
                 fs.unlinkSync(fullPath);
             }
@@ -579,7 +578,7 @@ export const deleteJournal = async (req, res) => {
         if (journal.attachments && journal.attachments.length > 0) {
             for (const att of journal.attachments) {
                 if (att.filePath) {
-                    const fullPath = path.join(process.cwd(), 'public', att.filePath.startsWith('/') ? att.filePath.substring(1) : att.filePath);
+                    const fullPath = path.join(process.cwd(), att.filePath.startsWith('/') ? att.filePath.substring(1) : att.filePath);
                     if (fs.existsSync(fullPath)) {
                         fs.unlinkSync(fullPath);
                     }

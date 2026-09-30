@@ -3,7 +3,24 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
-import { Search, Plus, Trash2, Edit, Layers, X, Loader2, Building2, User, GraduationCap, Calendar } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  Trash2,
+  Edit,
+  Layers,
+  X,
+  Loader2,
+  Building2,
+  User,
+  GraduationCap,
+  Calendar,
+  FileText,
+  Users,
+  CheckCircle2,
+  Briefcase,
+  ExternalLink,
+} from 'lucide-react';
 
 export default function AdminPenempatanPage() {
   const [placements, setPlacements] = useState<any[]>([]);
@@ -13,7 +30,7 @@ export default function AdminPenempatanPage() {
   const [periods, setPeriods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  
+
   const [showModal, setShowModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -45,7 +62,7 @@ export default function AdminPenempatanPage() {
     periodId: '',
     teacherId: '',
     companySupervisorId: '',
-    division: 'Software Development',
+    division: 'Web Application Development',
     status: 'BERJALAN',
     notes: '',
   });
@@ -71,6 +88,23 @@ export default function AdminPenempatanPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const filteredPlacements = placements.filter((p) => {
+    if (!search) return true;
+    const q = search.toLowerCase();
+    const sName = p.student?.user?.name?.toLowerCase() || '';
+    const sNis = p.student?.nis?.toLowerCase() || '';
+    const cName = p.company?.name?.toLowerCase() || '';
+    return sName.includes(q) || sNis.includes(q) || cName.includes(q);
+  });
+
+  const sortedPlacements = [...filteredPlacements].sort((a, b) => {
+    const nameA = (a.student?.user?.name || '').trim().toLowerCase();
+    const nameB = (b.student?.user?.name || '').trim().toLowerCase();
+    return sortOrder === 'asc'
+      ? nameA.localeCompare(nameB, 'id', { sensitivity: 'base' })
+      : nameB.localeCompare(nameA, 'id', { sensitivity: 'base' });
+  });
 
   const handleOpenAdd = () => {
     setIsEditing(false);
@@ -153,26 +187,88 @@ export default function AdminPenempatanPage() {
   const selectedCompanyObj = companies.find((c) => String(c.id) === String(formData.companyId));
   const availableSupervisors = selectedCompanyObj?.supervisors || [];
 
+  const totalPlacements = placements.length;
+  const activePlacements = placements.filter((p) => p.status === 'BERJALAN').length;
+  const completeMentors = placements.filter((p) => p.teacherId && p.companySupervisorId).length;
+
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Top Header matching Page 38 */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Penempatan Siswa PKL</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Penempatan Siswa PKL
+            </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Hubungkan siswa dengan perusahaan mitra, guru pembimbing sekolah, dan mentor lapangan DUDI.
+              Hubungkan siswa dengan industri rekanan, tentukan guru pembimbing sekolah, dan alokasikan mentor lapangan.
             </p>
           </div>
           <button
             onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer"
+            className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> + Hubungkan / Buat Penempatan
           </button>
         </div>
 
+        {/* 4 Metric Badges */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">TOTAL PENEMPATAN</span>
+              <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1.5">{totalPlacements} Siswa</div>
+            <span className="text-[11px] text-slate-500 font-medium mt-1 block">
+              Terdistribusi ke DUDI
+            </span>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">PKL AKTIF</span>
+              <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-emerald-700 mt-1.5">{activePlacements} Berjalan</div>
+            <span className="text-[11px] text-emerald-600 font-bold mt-1 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Presensi Aktif
+            </span>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">PEMBIMBING LENGKAP</span>
+              <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
+                <GraduationCap className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1.5">{completeMentors} Siswa</div>
+            <span className="text-[11px] text-teal-700 font-medium mt-1 block">
+              Ada Guru & Mentor
+            </span>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">MITRA TERLIBAT</span>
+              <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
+                <Building2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1.5">{companies.length} Perusahaan</div>
+            <span className="text-[11px] text-slate-500 font-medium mt-1 block">
+              DUDI Terverifikasi
+            </span>
+          </div>
+        </div>
+
         {/* Search & Sort Bar */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -180,14 +276,14 @@ export default function AdminPenempatanPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari siswa, NIS, atau perusahaan..."
-              className="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition"
+              className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] focus:bg-white transition"
             />
           </div>
 
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-            className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 font-bold text-slate-700 cursor-pointer"
+            className="px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
           >
             <option value="asc">Urutkan Nama: A - Z</option>
             <option value="desc">Urutkan Nama: Z - A</option>
@@ -196,17 +292,17 @@ export default function AdminPenempatanPage() {
 
         {/* Selected Action Bar */}
         {selectedPlacementIds.length > 0 && (
-          <div className="bg-indigo-900 text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="bg-[#042F2C] text-white p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="flex items-center gap-2 text-xs font-bold pl-2">
-              <span className="w-6 h-6 rounded-full bg-indigo-500 text-white flex items-center justify-center text-[11px] font-black">
+              <span className="w-6 h-6 rounded-full bg-emerald-500 text-[#042F2C] flex items-center justify-center text-[11px] font-black">
                 {selectedPlacementIds.length}
               </span>
-              <span>Penempatan PKL Terpilih</span>
+              <span>Penempatan Terpilih</span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSelectedPlacementIds([])}
-                className="px-3 py-1.5 bg-indigo-800 hover:bg-indigo-700 text-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="px-3 py-1.5 bg-emerald-900/60 hover:bg-emerald-900 text-teal-100 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Batal Pilihan
               </button>
@@ -214,22 +310,22 @@ export default function AdminPenempatanPage() {
                 onClick={handleBulkDeletePlacements}
                 className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Hapus {selectedPlacementIds.length} Penempatan Terpilih
+                <Trash2 className="w-3.5 h-3.5" /> Hapus {selectedPlacementIds.length} Penempatan
               </button>
             </div>
           </div>
         )}
 
-        {/* Table */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {/* Table matching Page 38 & 39 */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 uppercase font-bold text-[11px] border-b border-slate-200">
+              <thead className="bg-slate-50 text-slate-700 uppercase font-black text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-3.5 w-10 text-center">
                     <input
                       type="checkbox"
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="w-4 h-4 rounded text-[#00695C] focus:ring-[#00695C] cursor-pointer"
                       checked={placements.length > 0 && selectedPlacementIds.length === placements.length}
                       onChange={(e) => {
                         if (e.target.checked) {
@@ -252,86 +348,115 @@ export default function AdminPenempatanPage() {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-slate-400">
-                      <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
-                      Memuat penempatan...
+                    <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#00695C]" />
+                      Memuat daftar penempatan siswa...
                     </td>
                   </tr>
-                ) : placements.length === 0 ? (
+                ) : sortedPlacements.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-slate-400">
-                      Belum ada data penempatan siswa.
+                    <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
+                      Belum ada data penempatan siswa yang cocok.
                     </td>
                   </tr>
                 ) : (
-                  [...placements]
-                    .sort((a, b) => {
-                      const nameA = (a.student?.user?.name || '').toLowerCase();
-                      const nameB = (b.student?.user?.name || '').toLowerCase();
-                      return sortOrder === 'asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
-                    })
-                    .map((p) => (
-                    <tr key={p.id} className={`transition ${selectedPlacementIds.includes(p.id) ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
-                      <td className="px-4 py-4 text-center">
-                        <input
-                          type="checkbox"
-                          className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-                          checked={selectedPlacementIds.includes(p.id)}
-                          onChange={() => {
-                            setSelectedPlacementIds((prev) =>
-                              prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
-                            );
-                          }}
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-slate-800">{p.student.user.name}</div>
-                        <div className="text-[11px] text-slate-400">{p.student.className} • NIS: {p.student.nis}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-indigo-700">{p.company.name}</div>
-                        <div className="text-[11px] text-slate-500">Divisi: {p.division || 'Umum'}</div>
-                      </td>
-                      <td className="px-6 py-4 text-slate-700">
-                        {p.teacher?.user.name || <span className="text-slate-400 italic">Belum ditentukan</span>}
-                      </td>
-                      <td className="px-6 py-4 text-slate-700">
-                        {p.companySupervisor?.user.name || <span className="text-slate-400 italic">Belum ditentukan</span>}
-                      </td>
-                      <td className="px-6 py-4 text-slate-600">
-                        {p.period?.academicYear}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                          p.status === 'BERJALAN' ? 'bg-emerald-100 text-emerald-800' :
-                          p.status === 'SELESAI' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700'
-                        }`}>
-                          {p.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right space-x-1">
-                        <a
-                          href={`/laporan/cetak/${p.id}`}
-                          target="_blank"
-                          className="px-2.5 py-1 text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg inline-block transition"
-                        >
-                          Lihat Lembar PKL
-                        </a>
-                        <button
-                          onClick={() => handleOpenEdit(p)}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(p.id, p.student.user.name)}
-                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                  sortedPlacements.map((p) => (
+                      <tr
+                        key={p.id}
+                        className={`transition ${
+                          selectedPlacementIds.includes(p.id) ? 'bg-teal-50/50' : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <td className="px-4 py-4 text-center">
+                          <input
+                            type="checkbox"
+                            className="w-4 h-4 rounded text-[#00695C] focus:ring-[#00695C] cursor-pointer"
+                            checked={selectedPlacementIds.includes(p.id)}
+                            onChange={() => {
+                              setSelectedPlacementIds((prev) =>
+                                prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                              );
+                            }}
+                          />
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-teal-50 text-[#00695C] border border-teal-200/60 font-black text-xs flex items-center justify-center shrink-0">
+                              {(p.student?.user?.name || 'S')[0]}
+                            </div>
+                            <div>
+                              <div className="font-black text-slate-900">{p.student?.user?.name}</div>
+                              <div className="text-[11px] text-slate-400">
+                                {p.student?.className} • NIS: {p.student?.nis}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="font-bold text-[#00695C]">{p.company?.name}</div>
+                          <div className="text-[11px] text-slate-500">Divisi: {p.division || 'Umum'}</div>
+                        </td>
+                        <td className="px-6 py-4 text-slate-700">
+                          {p.teacher?.user?.name ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800">
+                              <GraduationCap className="w-3.5 h-3.5 text-teal-600" />
+                              {p.teacher.user.name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic text-[11px]">Belum ditentukan</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-slate-700">
+                          {p.companySupervisor?.user?.name ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800">
+                              <Briefcase className="w-3.5 h-3.5 text-emerald-600" />
+                              {p.companySupervisor.user.name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 italic text-[11px]">Belum ditentukan</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-slate-600 font-medium">
+                          {p.period?.academicYear || '-'}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black border ${
+                              p.status === 'BERJALAN'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : p.status === 'SELESAI'
+                                ? 'bg-teal-50 text-teal-700 border-teal-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            ● {p.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right space-x-1">
+                          <a
+                            href={`/laporan/cetak/${p.id}`}
+                            target="_blank"
+                            className="px-2.5 py-1 text-[11px] font-bold text-[#00695C] bg-teal-50 hover:bg-teal-100 rounded-lg inline-block transition"
+                          >
+                            Lembar PKL
+                          </a>
+                          <button
+                            onClick={() => handleOpenEdit(p)}
+                            className="p-1.5 text-slate-500 hover:text-[#00695C] hover:bg-teal-50 rounded-lg transition"
+                            title="Edit"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(p.id, p.student?.user?.name)}
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                            title="Hapus"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
                 )}
               </tbody>
             </table>
@@ -343,7 +468,7 @@ export default function AdminPenempatanPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-bold text-slate-800 text-base">
+                <h3 className="font-black text-slate-900 text-base">
                   {isEditing ? 'Edit Penempatan PKL' : 'Buat Penempatan PKL Siswa'}
                 </h3>
                 <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600">
@@ -352,7 +477,7 @@ export default function AdminPenempatanPage() {
               </div>
 
               {message && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl">
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-xl font-bold">
                   {message}
                 </div>
               )}
@@ -362,7 +487,7 @@ export default function AdminPenempatanPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="block text-xs font-bold text-slate-800">
-                        Pilih Siswa / Kelompok PKL ({selectedStudentIds.length} Siswa Terpilih)
+                        Pilih Siswa / Kelompok ({selectedStudentIds.length} Terpilih)
                       </label>
                       <button
                         type="button"
@@ -373,7 +498,7 @@ export default function AdminPenempatanPage() {
                             setSelectedStudentIds(students.map((s) => s.id));
                           }
                         }}
-                        className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                        className="text-[11px] font-bold text-[#00695C] hover:underline cursor-pointer"
                       >
                         {selectedStudentIds.length === students.length ? 'Batal Pilih Semua' : 'Pilih Semua Siswa'}
                       </button>
@@ -384,7 +509,7 @@ export default function AdminPenempatanPage() {
                       value={studentSearchModal}
                       onChange={(e) => setStudentSearchModal(e.target.value)}
                       placeholder="Cari nama siswa, NIS, atau kelas..."
-                      className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C]"
                     />
 
                     <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white shadow-inner">
@@ -402,13 +527,13 @@ export default function AdminPenempatanPage() {
                             <label
                               key={s.id}
                               className={`flex items-center justify-between px-3 py-2 text-xs cursor-pointer transition ${
-                                isSelected ? 'bg-indigo-50/80 font-semibold' : 'hover:bg-slate-50'
+                                isSelected ? 'bg-teal-50/80 font-bold' : 'hover:bg-slate-50'
                               }`}
                             >
                               <div className="flex items-center gap-2.5">
                                 <input
                                   type="checkbox"
-                                  className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                  className="w-4 h-4 rounded text-[#00695C] focus:ring-[#00695C] cursor-pointer"
                                   checked={isSelected}
                                   onChange={() => {
                                     setSelectedStudentIds((prev) =>
@@ -417,12 +542,14 @@ export default function AdminPenempatanPage() {
                                   }}
                                 />
                                 <div>
-                                  <span className="text-slate-800 font-bold block">{s.user.name}</span>
-                                  <span className="text-[10px] text-slate-400">{s.className} • NIS: {s.nis}</span>
+                                  <span className="text-slate-900 font-bold block">{s.user.name}</span>
+                                  <span className="text-[10px] text-slate-400">
+                                    {s.className} • NIS: {s.nis}
+                                  </span>
                                 </div>
                               </div>
                               {hasActivePlacement && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
                                   Sudah Ada PKL
                                 </span>
                               )}
@@ -433,11 +560,11 @@ export default function AdminPenempatanPage() {
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Siswa</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Siswa</label>
                     <select
                       disabled
                       value={formData.studentId}
-                      className="w-full px-3 py-2 text-xs border border-slate-200 bg-slate-100 rounded-xl text-slate-600"
+                      className="w-full px-3 py-2 text-xs border border-slate-200 bg-slate-100 rounded-xl text-slate-600 font-bold"
                     >
                       {students.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -450,12 +577,12 @@ export default function AdminPenempatanPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Perusahaan Mitra (DUDI)</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Perusahaan Mitra (DUDI)</label>
                     <select
                       required
                       value={formData.companyId}
                       onChange={(e) => setFormData({ ...formData, companyId: e.target.value, companySupervisorId: '' })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                     >
                       {companies.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -465,12 +592,12 @@ export default function AdminPenempatanPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Periode PKL</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Periode PKL</label>
                     <select
                       required
                       value={formData.periodId}
                       onChange={(e) => setFormData({ ...formData, periodId: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                     >
                       {periods.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -483,11 +610,11 @@ export default function AdminPenempatanPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Guru Pembimbing Sekolah</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Guru Pembimbing Sekolah</label>
                     <select
                       value={formData.teacherId}
                       onChange={(e) => setFormData({ ...formData, teacherId: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                     >
                       <option value="">-- Pilih Guru Pembimbing --</option>
                       {teachers.map((t) => (
@@ -499,11 +626,11 @@ export default function AdminPenempatanPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Mentor Industri (DUDI)</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Mentor Lapangan (DUDI)</label>
                     <select
                       value={formData.companySupervisorId}
                       onChange={(e) => setFormData({ ...formData, companySupervisorId: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                     >
                       <option value="">-- Pilih Mentor DUDI --</option>
                       {availableSupervisors.map((s: any) => (
@@ -517,21 +644,21 @@ export default function AdminPenempatanPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Divisi / Bagian</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Divisi / Bagian</label>
                     <input
                       type="text"
                       value={formData.division}
                       onChange={(e) => setFormData({ ...formData, division: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                       placeholder="Web Development / UI Design"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Status Penempatan</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Status Penempatan</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C] font-bold"
                     >
                       <option value="BERJALAN">BERJALAN</option>
                       <option value="SELESAI">SELESAI</option>
@@ -541,12 +668,12 @@ export default function AdminPenempatanPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan Khusus</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Catatan Khusus</label>
                   <textarea
                     rows={2}
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                     placeholder="Catatan penempatan..."
                   />
                 </div>
@@ -562,7 +689,7 @@ export default function AdminPenempatanPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition flex items-center gap-1.5"
+                    className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20"
                   >
                     {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     {isEditing ? 'Simpan Perubahan' : 'Buat Penempatan'}
