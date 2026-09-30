@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/authContext';
+import { api } from '@/lib/api';
 import { PantauLogo } from '@/components/common/PantauLogo';
 import {
   Lock,
@@ -15,6 +16,8 @@ import {
   Sparkles,
   HelpCircle,
   Check,
+  Phone,
+  X,
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -25,6 +28,22 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [adminPhone, setAdminPhone] = useState('081234567890');
+  const [showForgotModal, setShowForgotModal] = useState(false);
+
+  useEffect(() => {
+    api.get('/auth/admin-contact').then((res) => {
+      if (res.success && res.data?.phone) {
+        setAdminPhone(res.data.phone);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const getWaLink = (message: string) => {
+    const cleaned = adminPhone.replace(/[^0-9]/g, '');
+    const num = cleaned.startsWith('0') ? '62' + cleaned.slice(1) : cleaned;
+    return `https://wa.me/${num}?text=${encodeURIComponent(message)}`;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,16 +210,13 @@ export default function LoginPage() {
                   />
                   <span>Ingat akun saya</span>
                 </label>
-                <a
-                  href="#bantuan"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert('Silakan hubungi Guru Pembimbing PKL di SMK Muhammadiyah Pakem untuk reset kata sandi.');
-                  }}
-                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline"
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(true)}
+                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline cursor-pointer"
                 >
                   Lupa Sandi?
-                </a>
+                </button>
               </div>
 
               {/* Masuk ke Dashboard Button */}
@@ -223,8 +239,81 @@ export default function LoginPage() {
                   </>
                 )}
               </button>
+
+              {/* WhatsApp Support Row */}
+              <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <HelpCircle className="w-3.5 h-3.5 text-teal-700 shrink-0" /> Kendala login?
+                </span>
+                <a
+                  href={getWaLink('Halo Admin PKL SMK Muhammadiyah Pakem, saya mengalami kendala saat login ke aplikasi PantauPKL. Mohon bantuannya.')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-bold text-teal-700 hover:text-teal-800 hover:underline"
+                  title="Hubungi Admin via WhatsApp"
+                >
+                  <Phone className="w-3 h-3 text-emerald-600" />
+                  <span>WA: {adminPhone}</span>
+                </a>
+              </div>
             </form>
           </div>
+
+          {/* Modal Bantuan Lupa Sandi */}
+          {showForgotModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-slate-800 relative space-y-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] border border-teal-200/60 flex items-center justify-center">
+                      <Phone className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900 leading-tight">Bantuan Lupa Sandi</h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">SMK Muhammadiyah Pakem</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(false)}
+                    className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Untuk alasan keamanan, reset kata sandi dilakukan secara resmi oleh <b>Administrator PKL</b>. Silakan hubungi admin via WhatsApp untuk konfirmasi data akun Anda.
+                </p>
+
+                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-600">Nomor WhatsApp Admin:</span>
+                  <span className="font-mono font-bold text-[#00695C] text-sm">{adminPhone}</span>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <a
+                    href={getWaLink('Halo Admin PKL SMK Muhammadiyah Pakem, saya lupa kata sandi akun saya di aplikasi PantauPKL. Mohon bantuan untuk reset kata sandi. Terima kasih.')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 shadow-md cursor-pointer hover:opacity-95"
+                    style={{
+                      background: 'linear-gradient(135deg, #00695C 0%, #004D40 100%)',
+                    }}
+                  >
+                    <Phone className="w-4 h-4" /> Hubungi Admin via WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(false)}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Footer Security Badges */}
           <div className="mt-6 pt-4 border-t border-slate-100 text-center space-y-1">

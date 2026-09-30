@@ -217,19 +217,27 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    No. WhatsApp / HP
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700">
+                      No. WhatsApp / HP (Layanan Bantuan Login)
+                    </label>
+                    <span className="text-[9px] font-bold text-teal-800 bg-teal-50 border border-teal-200/60 px-2 py-0.5 rounded-full">
+                      PUBLIK DI LOGIN
+                    </span>
+                  </div>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="081234567890"
+                      placeholder="contoh: 081234567890"
                       className="w-full pl-10 pr-4 py-2.5 text-xs border border-slate-200 rounded-2xl focus:outline-none focus:border-teal-600 font-mono text-slate-800"
                     />
                   </div>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    💡 Nomor ini otomatis muncul di halaman login untuk layanan bantuan lupa sandi & kendala akun siswa/guru.
+                  </p>
                 </div>
               </div>
             </div>

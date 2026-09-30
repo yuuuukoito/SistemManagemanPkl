@@ -162,12 +162,12 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     const updateData: any = {};
-    if (name) updateData.name = name;
-    if (phone) updateData.phone = phone;
+    if (name) updateData.name = name.trim();
+    if (phone !== undefined) updateData.phone = phone.trim();
 
     if (newPassword) {
       if (currentUser.role === 'STUDENT' || req.user.role === 'STUDENT') {
-        res.status(403).json({ success: false, message: 'Siswa tidak diizinkan mengubah kata sandi secara mandiri. Silakan hubungi Super Admin.' });
+        res.status(403).json({ success: false, message: 'Siswa tidak diizinkan mengubah kata sandi secara mandiri. Silakan hubungi Administrator.' });
         return;
       }
 
@@ -208,6 +208,32 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
+export const getAdminContact = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const admin = await prisma.user.findFirst({
+      where: {
+        role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] },
+        isActive: true,
+      },
+      orderBy: { id: 'asc' },
+      select: {
+        name: true,
+        phone: true,
+      },
+    });
+
+    res.json({
+      success: true,
+      data: {
+        name: admin?.name || 'Administrator PKL',
+        phone: admin?.phone || '081234567890',
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'Gagal memuat kontak admin.', error: error.message });
+  }
+};
+
 export const getDemoAccounts = async (_req: Request, res: Response): Promise<void> => {
   try {
     const superAdmin = await prisma.user.findFirst({
@@ -233,3 +259,4 @@ export const getDemoAccounts = async (_req: Request, res: Response): Promise<voi
     res.status(500).json({ success: false, message: 'Gagal memuat akun demo.', error: error.message });
   }
 };
+

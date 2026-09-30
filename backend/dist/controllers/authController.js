@@ -141,12 +141,12 @@ export const updateProfile = async (req, res) => {
         }
         const updateData = {};
         if (name)
-            updateData.name = name;
-        if (phone)
-            updateData.phone = phone;
+            updateData.name = name.trim();
+        if (phone !== undefined)
+            updateData.phone = phone.trim();
         if (newPassword) {
             if (currentUser.role === 'STUDENT' || req.user.role === 'STUDENT') {
-                res.status(403).json({ success: false, message: 'Siswa tidak diizinkan mengubah kata sandi secara mandiri. Silakan hubungi Super Admin.' });
+                res.status(403).json({ success: false, message: 'Siswa tidak diizinkan mengubah kata sandi secara mandiri. Silakan hubungi Administrator.' });
                 return;
             }
             if (!oldPassword) {
@@ -182,6 +182,31 @@ export const updateProfile = async (req, res) => {
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal memperbarui profil.', error: error.message });
+    }
+};
+export const getAdminContact = async (_req, res) => {
+    try {
+        const admin = await prisma.user.findFirst({
+            where: {
+                role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] },
+                isActive: true,
+            },
+            orderBy: { id: 'asc' },
+            select: {
+                name: true,
+                phone: true,
+            },
+        });
+        res.json({
+            success: true,
+            data: {
+                name: admin?.name || 'Administrator PKL',
+                phone: admin?.phone || '081234567890',
+            },
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memuat kontak admin.', error: error.message });
     }
 };
 export const getDemoAccounts = async (_req, res) => {
