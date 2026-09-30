@@ -35,7 +35,7 @@ export default function LoginPage() {
 
     const result = await login(identifier, password);
     if (!result.success) {
-      setErrorMessage(result.message || 'NISN/NIS/Email atau kata sandi tidak sesuai.');
+      setErrorMessage(result.message || 'NISN/NIS atau kata sandi tidak sesuai.');
     }
     setLoading(false);
   };
@@ -140,10 +140,10 @@ export default function LoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* NISN / Username */}
+              {/* NISN / NIS */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  NISN / Username / Email
+                  NISN / NIS
                 </label>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-teal-700">
@@ -154,7 +154,7 @@ export default function LoginPage() {
                     required
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Masukkan NISN / NIS / Email..."
+                    placeholder="Masukkan NISN atau NIS..."
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-100 transition shadow-inner"
                   />
                 </div>
@@ -251,7 +251,7 @@ export default function LoginPage() {
                 <div className="mt-2.5 p-2 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs animate-in fade-in duration-150">
                   <button
                     type="button"
-                    onClick={() => handleQuickDemo('superadmin@smk.sch.id', 'admin123')}
+                    onClick={() => handleQuickDemo('superadmin', 'admin123')}
                     className="w-full text-left p-2.5 rounded-lg bg-white border border-teal-200 hover:border-teal-400 hover:shadow-xs transition flex items-center justify-between cursor-pointer"
                   >
                     <div>
