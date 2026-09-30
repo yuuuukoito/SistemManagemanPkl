@@ -96,7 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.location.href = targetPath;
         return { success: true, message: res.message };
       }
-      return { success: false, message: res.message || 'Email atau kata sandi tidak cocok.' };
+      return { success: false, message: res.message || 'NIS/Username atau kata sandi tidak cocok.' };
     } catch (err: any) {
       return { success: false, message: err.message || 'Terjadi kesalahan saat menghubungi server.' };
     }

@@ -10,7 +10,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     const { identifier, password } = req.body;
 
     if (!identifier || !password) {
-      res.status(400).json({ success: false, message: 'NIS, Email, atau Username dan password wajib diisi.' });
+      res.status(400).json({ success: false, message: 'NIS, NISN, atau Username dan kata sandi wajib diisi.' });
       return;
     }
 
@@ -47,7 +47,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     });
 
     if (!user) {
-      res.status(401).json({ success: false, message: 'NIS, Email, atau Username tidak ditemukan.' });
+      res.status(401).json({ success: false, message: 'NIS, NISN, atau Username tidak ditemukan.' });
       return;
     }
 

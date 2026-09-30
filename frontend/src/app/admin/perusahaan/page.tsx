@@ -65,7 +65,6 @@ export default function AdminPerusahaanPage() {
 
   const [mentorData, setMentorData] = useState({
     name: '',
-    email: '',
     username: '',
     password: '',
     position: 'Senior Software Engineer / Mentor Lapangan',
@@ -132,7 +131,6 @@ export default function AdminPerusahaanPage() {
     setSelectedCompany(company);
     setMentorData({
       name: '',
-      email: '',
       username: '',
       password: '',
       position: 'Senior Software Engineer / Mentor Lapangan',
@@ -495,7 +493,7 @@ export default function AdminPerusahaanPage() {
                               <div key={s.id} className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between">
                                 <div>
                                   <div className="font-bold text-slate-900">{s.user?.name}</div>
-                                  <div className="text-[10px] text-slate-500">{s.position || 'Mentor Lapangan'} • {s.user?.email}</div>
+                                  <div className="text-[10px] text-slate-500">{s.position || 'Mentor Lapangan'} • @{s.user?.username || 'mentor'}</div>
                                 </div>
                                 <span className="px-1.5 py-0.5 text-[9px] font-bold bg-teal-50 text-teal-700 rounded-md">
                                   Mentor
@@ -635,17 +633,6 @@ export default function AdminPerusahaanPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Email Resmi Perusahaan</label>
-                  <input
-                    type="email"
-                    required
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
-                    placeholder="career@perusahaan.co.id"
-                  />
-                </div>
 
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                   <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
@@ -737,28 +724,16 @@ export default function AdminPerusahaanPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Email Login</label>
-                    <input
-                      type="email"
-                      required
-                      value={mentorData.email}
-                      onChange={(e) => setMentorData({ ...mentorData, email: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
-                      placeholder="rian@telkom.co.id"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Username</label>
-                    <input
-                      type="text"
-                      value={mentorData.username}
-                      onChange={(e) => setMentorData({ ...mentorData, username: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
-                      placeholder="mentorian"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Username Login</label>
+                  <input
+                    type="text"
+                    required
+                    value={mentorData.username}
+                    onChange={(e) => setMentorData({ ...mentorData, username: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
+                    placeholder="contoh: rian_mentor"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -826,7 +801,6 @@ export default function AdminPerusahaanPage() {
             { key: 'name', label: 'Nama Perusahaan', required: true },
             { key: 'sector', label: 'Bidang Industri' },
             { key: 'picName', label: 'Nama Kontak / HRD' },
-            { key: 'email', label: 'Email' },
             { key: 'contact', label: 'No Telepon' },
             { key: 'address', label: 'Alamat Kantor' },
             { key: 'quota', label: 'Kuota Siswa' },
@@ -836,7 +810,6 @@ export default function AdminPerusahaanPage() {
               name: 'PT Teknologi Kreatif Nusantara',
               sector: 'Software & Cloud Engineering',
               picName: 'Budi Santoso, S.T.',
-              email: 'hrd@teknologikreatif.co.id',
               contact: '021-5551234',
               address: 'Gedung Cyber Tower Lt. 8, Jakarta Selatan',
               quota: '10',
@@ -845,7 +818,6 @@ export default function AdminPerusahaanPage() {
               name: 'CV Inovasi Software Indonesia',
               sector: 'Mobile & Web Development',
               picName: 'Maya Indah',
-              email: 'contact@inovasisoftware.com',
               contact: '022-7778899',
               address: 'Jl. Ir. H. Juanda No. 120, Bandung',
               quota: '6',

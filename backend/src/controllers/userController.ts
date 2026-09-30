@@ -46,19 +46,21 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
   try {
     const { name, email, username, password, role, phone } = req.body;
 
-    if (!name || !email || !username || !role) {
-      res.status(400).json({ success: false, message: 'Nama, email, username, dan role wajib diisi.' });
+    if (!name || !username || !role) {
+      res.status(400).json({ success: false, message: 'Nama, username, dan role wajib diisi.' });
       return;
     }
 
+    const finalEmail = (email && email.trim()) ? email.trim().toLowerCase() : `${username.trim()}@local.smk`;
+
     const existingUser = await prisma.user.findFirst({
       where: {
-        OR: [{ email }, { username }],
+        OR: [{ email: finalEmail }, { username: username.trim() }],
       },
     });
 
     if (existingUser) {
-      res.status(400).json({ success: false, message: 'Email atau username sudah terdaftar.' });
+      res.status(400).json({ success: false, message: 'Username sudah terdaftar.' });
       return;
     }
 
@@ -73,8 +75,8 @@ export const createUser = async (req: Request, res: Response): Promise<void> => 
     const newUser = await prisma.user.create({
       data: {
         name,
-        email,
-        username,
+        email: finalEmail,
+        username: username.trim(),
         password: hashedPassword,
         role,
         phone,

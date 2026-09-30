@@ -265,7 +265,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
             </div>
             <div className="text-left hidden lg:block leading-tight">
               <p className="text-xs font-bold text-slate-800">{user?.name || 'Pengguna'}</p>
-              <p className="text-[10px] text-slate-500 truncate max-w-[150px]">{user?.email}</p>
+              <p className="text-[10px] text-slate-500 truncate max-w-[150px]">@{user?.username || 'user'}</p>
             </div>
           </Link>
 

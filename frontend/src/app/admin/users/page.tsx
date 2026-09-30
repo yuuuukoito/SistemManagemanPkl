@@ -44,7 +44,6 @@ export default function AdminUsersPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
     username: '',
     password: '',
     role: 'ADMIN_PKL',
@@ -143,9 +142,8 @@ export default function AdminUsersPage() {
     if (search) {
       const q = search.toLowerCase();
       const matchName = u.name?.toLowerCase().includes(q);
-      const matchEmail = u.email?.toLowerCase().includes(q);
       const matchUser = u.username?.toLowerCase().includes(q);
-      if (!matchName && !matchEmail && !matchUser) return false;
+      if (!matchName && !matchUser) return false;
     }
     if (roleFilter === 'STUDENT' && u.role !== 'STUDENT') return false;
     if (roleFilter === 'TEACHER' && u.role !== 'TEACHER') return false;
@@ -266,7 +264,7 @@ export default function AdminUsersPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, email, username, NIP/NIS..."
+                placeholder="Cari nama, username, NIP/NIS..."
                 className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
               />
             </div>
@@ -351,7 +349,7 @@ export default function AdminUsersPage() {
                     />
                   </th>
                   <th className="px-6 py-4">NAMA PENGGUNA</th>
-                  <th className="px-6 py-4">USERNAME / EMAIL</th>
+                  <th className="px-6 py-4">USERNAME</th>
                   <th className="px-6 py-4">PERAN (ROLE)</th>
                   <th className="px-6 py-4">STATUS AKUN</th>
                   <th className="px-6 py-4">NO. KONTAK / WA</th>
@@ -406,7 +404,6 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-6 py-4">
                           <span className="font-mono text-slate-800 font-bold block">@{u.username}</span>
-                          <span className="text-[11px] text-slate-400">{u.email}</span>
                         </td>
                         <td className="px-6 py-4">{getRoleBadge(u.role)}</td>
                         <td className="px-6 py-4">
@@ -533,7 +530,7 @@ export default function AdminUsersPage() {
 
               <div className="bg-amber-50 p-3 rounded-2xl border border-amber-200 text-amber-900 text-xs space-y-1">
                 <div>
-                  Anda sedang mereset kata sandi untuk akun: <b>{selectedUser.name}</b> ({selectedUser.email}).
+                  Anda sedang mereset kata sandi untuk akun: <b>{selectedUser.name}</b> (@{selectedUser.username}).
                 </div>
               </div>
 
@@ -598,14 +595,14 @@ export default function AdminUsersPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Username Login</label>
                     <input
-                      type="email"
+                      type="text"
                       required
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      value={formData.username}
+                      onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                       className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
-                      placeholder="user@smk.sch.id"
+                      placeholder="contoh: admin_pkl"
                     />
                   </div>
                   <div>

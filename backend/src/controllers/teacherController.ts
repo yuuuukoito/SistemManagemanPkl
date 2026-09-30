@@ -76,8 +76,8 @@ export const createTeacher = async (req: Request, res: Response): Promise<void> 
   try {
     const { name, email, username, password, nip, contact, position } = req.body;
 
-    if (!name || !email || !nip) {
-      res.status(400).json({ success: false, message: 'Nama, email, dan NIP wajib diisi.' });
+    if (!name || !nip) {
+      res.status(400).json({ success: false, message: 'Nama dan NIP wajib diisi.' });
       return;
     }
 
@@ -88,13 +88,14 @@ export const createTeacher = async (req: Request, res: Response): Promise<void> 
     }
 
     const finalUsername = username || nip;
+    const finalEmail = (email && email.trim()) ? email.trim().toLowerCase() : `${nip.trim()}@guru.smk.sch.id`;
     const finalPassword = password || 'guru123';
     const hashedPassword = await bcrypt.hash(finalPassword, 10);
 
     const user = await prisma.user.create({
       data: {
         name,
-        email,
+        email: finalEmail,
         username: finalUsername,
         password: hashedPassword,
         role: Role.TEACHER,

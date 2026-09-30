@@ -76,10 +76,12 @@ export const createCompany = async (req: Request, res: Response): Promise<void> 
   try {
     const { name, address, sector, picName, contact, email, quota, statusCooperation, checkInTime, lateTolerance, checkOutTime } = req.body;
 
-    if (!name || !address || !sector || !picName || !contact || !email) {
-      res.status(400).json({ success: false, message: 'Semua field wajib diisi.' });
+    if (!name || !address || !sector || !picName || !contact) {
+      res.status(400).json({ success: false, message: 'Nama, alamat, bidang, PIC, dan kontak wajib diisi.' });
       return;
     }
+
+    const finalEmail = (email && email.trim()) ? email.trim() : null;
 
     const company = await prisma.company.create({
       data: {
@@ -88,7 +90,7 @@ export const createCompany = async (req: Request, res: Response): Promise<void> 
         sector,
         picName,
         contact,
-        email,
+        email: finalEmail,
         quota: Number(quota) || 5,
         statusCooperation: statusCooperation || 'AKTIF',
         checkInTime: checkInTime || '08:00',
@@ -156,19 +158,21 @@ export const createCompanySupervisor = async (req: Request, res: Response): Prom
   try {
     const { companyId, name, email, username, password, position, contact } = req.body;
 
-    if (!companyId || !name || !email) {
-      res.status(400).json({ success: false, message: 'ID Perusahaan, Nama, dan Email wajib diisi.' });
+    if (!companyId || !name) {
+      res.status(400).json({ success: false, message: 'ID Perusahaan dan Nama Mentor wajib diisi.' });
       return;
     }
 
-    const finalUsername = username || email.split('@')[0];
+    const cleanName = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const finalUsername = (username && username.trim()) || `${cleanName || 'mentor'}${Date.now().toString().slice(-4)}`;
+    const finalEmail = (email && email.trim()) ? email.trim().toLowerCase() : `${finalUsername}@dudi.smk.sch.id`;
     const finalPassword = password || 'dudi123';
     const hashedPassword = await bcrypt.hash(finalPassword, 10);
 
     const user = await prisma.user.create({
       data: {
         name,
-        email,
+        email: finalEmail,
         username: finalUsername,
         password: hashedPassword,
         role: Role.COMPANY_SUPERVISOR,

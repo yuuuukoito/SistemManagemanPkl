@@ -43,7 +43,6 @@ export default function AdminSiswaPage() {
   // Form State
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
     nis: '',
     nisn: '',
     className: 'XII RPL 1',
@@ -109,7 +108,6 @@ export default function AdminSiswaPage() {
     const defaultClass = classOptions.length > 0 ? classOptions[0] : 'XII RPL 1';
     setFormData({
       name: '',
-      email: '',
       nis: '',
       nisn: '',
       className: defaultClass,
@@ -128,7 +126,6 @@ export default function AdminSiswaPage() {
     setSelectedId(s.id);
     setFormData({
       name: s.user?.name || '',
-      email: s.user?.email || '',
       nis: s.nis,
       nisn: s.nisn,
       className: s.className,
@@ -181,8 +178,7 @@ export default function AdminSiswaPage() {
       const q = search.toLowerCase();
       const matchName = s.user?.name?.toLowerCase().includes(q);
       const matchNis = s.nis?.includes(q) || s.nisn?.includes(q);
-      const matchEmail = s.user?.email?.toLowerCase().includes(q);
-      if (!matchName && !matchNis && !matchEmail) return false;
+      if (!matchName && !matchNis) return false;
     }
     if (filterStatus) {
       if (filterStatus === 'AKTIF' && s.status !== 'AKTIF PKL' && s.status !== 'PKL') return false;
@@ -242,7 +238,7 @@ export default function AdminSiswaPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama siswa, NIS/NISN, atau email..."
+              placeholder="Cari nama siswa atau NIS/NISN..."
               className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 focus:bg-white transition"
             />
           </form>
@@ -354,7 +350,7 @@ export default function AdminSiswaPage() {
                             </div>
                             <div>
                               <div className="font-bold text-slate-900">{s.user.name}</div>
-                              <div className="text-[11px] text-slate-400">{s.user.email}</div>
+                              <div className="text-[11px] text-slate-400">NIS: {s.nis} • {s.className}</div>
                             </div>
                           </div>
                         </td>
@@ -611,7 +607,6 @@ export default function AdminSiswaPage() {
             { key: 'name', label: 'Nama Lengkap', required: true },
             { key: 'nis', label: 'NIS', required: true },
             { key: 'nisn', label: 'NISN' },
-            { key: 'email', label: 'Email' },
             { key: 'className', label: 'Kelas' },
             { key: 'major', label: 'Jurusan' },
           ]}
@@ -620,7 +615,6 @@ export default function AdminSiswaPage() {
               name: 'Ahmad Pratama',
               nis: '21001',
               nisn: '0068492011',
-              email: 'ahmad@siswa.smk.sch.id',
               className: 'XII TKJ 1',
               major: 'Teknik Komputer & Jaringan',
             },

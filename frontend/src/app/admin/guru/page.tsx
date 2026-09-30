@@ -33,7 +33,6 @@ export default function AdminGuruPage() {
 
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
     nip: '',
     position: 'Guru Produktif RPL',
     contact: '',
@@ -78,7 +77,6 @@ export default function AdminGuruPage() {
     setSelectedId(null);
     setFormData({
       name: '',
-      email: '',
       nip: '',
       position: 'Guru Produktif RPL',
       contact: '',
@@ -91,7 +89,6 @@ export default function AdminGuruPage() {
     setSelectedId(t.id);
     setFormData({
       name: t.user?.name || '',
-      email: t.user?.email || '',
       nip: t.nip || '',
       position: t.position || '',
       contact: t.contact || '',
@@ -214,7 +211,7 @@ export default function AdminGuruPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama, NIP, atau email guru..."
+              placeholder="Cari nama atau NIP guru..."
               className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] focus:bg-white transition"
             />
           </form>
@@ -350,7 +347,7 @@ export default function AdminGuruPage() {
                             </div>
                             <div>
                               <div className="font-black text-slate-900">{t.user?.name}</div>
-                              <div className="text-[11px] text-slate-400">{t.user?.email}</div>
+                              <div className="text-[11px] text-slate-400">@{t.user?.username || t.nip}</div>
                             </div>
                           </div>
                         </td>
@@ -430,28 +427,15 @@ export default function AdminGuruPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Email Sekolah</label>
-                    <input
-                      type="email"
-                      required
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
-                      placeholder="bambang@smk.sch.id"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp / Kontak</label>
-                    <input
-                      type="text"
-                      value={formData.contact}
-                      onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
-                      placeholder="08123456789"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp / Kontak</label>
+                  <input
+                    type="text"
+                    value={formData.contact}
+                    onChange={(e) => setFormData({ ...formData, contact: e.target.value })}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
+                    placeholder="08123456789"
+                  />
                 </div>
 
                 <div>
@@ -495,7 +479,6 @@ export default function AdminGuruPage() {
           fields={[
             { key: 'name', label: 'Nama Lengkap Guru', required: true },
             { key: 'nip', label: 'NIP', required: true },
-            { key: 'email', label: 'Email' },
             { key: 'position', label: 'Jabatan / Matpel' },
             { key: 'contact', label: 'No HP' },
           ]}
@@ -503,14 +486,12 @@ export default function AdminGuruPage() {
             {
               name: 'Drs. Bambang Sutrisno, M.Pd.',
               nip: '197501012005011001',
-              email: 'bambang@guru.smk.sch.id',
               position: 'Guru Produktif RPL',
               contact: '081234567891',
             },
             {
               name: 'Endang Rahayu, S.Kom.',
               nip: '198203152009022003',
-              email: 'endang@guru.smk.sch.id',
               position: 'Koordinator Pembimbing PKL',
               contact: '081298765433',
             },
