@@ -15,7 +15,6 @@ import {
   Sparkles,
   HelpCircle,
   Check,
-  ChevronDown,
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -26,7 +25,6 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [showDemoDrawer, setShowDemoDrawer] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,12 +36,6 @@ export default function LoginPage() {
       setErrorMessage(result.message || 'NISN/NIS atau kata sandi tidak sesuai.');
     }
     setLoading(false);
-  };
-
-  const handleQuickDemo = (userIdentifier: string, userPass: string) => {
-    setIdentifier(userIdentifier);
-    setPassword(userPass);
-    setShowDemoDrawer(false);
   };
 
   return (
@@ -232,42 +224,6 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
-
-            {/* Quick Demo Switcher */}
-            <div className="mt-5 pt-4 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowDemoDrawer(!showDemoDrawer)}
-                className="w-full py-2.5 px-3 bg-teal-50 hover:bg-teal-100/70 border border-teal-200/80 text-teal-900 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-teal-700" />
-                  <span>Akun Cepat / Akun Default Login</span>
-                </div>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showDemoDrawer ? 'rotate-180' : ''}`} />
-              </button>
-
-              {showDemoDrawer && (
-                <div className="mt-2.5 p-2 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs animate-in fade-in duration-150">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemo('superadmin', 'admin123')}
-                    className="w-full text-left p-2.5 rounded-lg bg-white border border-teal-200 hover:border-teal-400 hover:shadow-xs transition flex items-center justify-between cursor-pointer"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-800 block">Administrator PKL</span>
-                      <p className="text-[10px] text-slate-500">Akses Penuh Portal & Monitoring</p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#00695C] text-white">
-                      Pilih
-                    </span>
-                  </button>
-                  <p className="text-[10px] text-slate-400 italic px-1 pt-1">
-                    💡 Akun Siswa, Guru, dan Mentor DUDI dapat didaftarkan atau dilihat melalui menu Master Data setelah masuk sebagai Admin.
-                  </p>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Footer Security Badges */}
