@@ -48,6 +48,11 @@ export default function GuruReviewJurnalPage() {
 
   useEffect(() => {
     loadJournals();
+    const handleNewNotif = () => {
+      loadJournals();
+    };
+    window.addEventListener('pantau_new_notification', handleNewNotif);
+    return () => window.removeEventListener('pantau_new_notification', handleNewNotif);
   }, [statusFilter]);
 
   const handleOpenReview = (j: any) => {

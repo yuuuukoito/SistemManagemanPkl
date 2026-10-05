@@ -88,13 +88,23 @@ const notifyAttendanceRecipients = async (
     // Exclude student ID from supervisor list
     recipientUserIds.delete(studentUserId);
 
-    const supervisorNotifs = Array.from(recipientUserIds).map((userId) => ({
-      userId,
-      title: supervisorTitle,
-      message: supervisorMessage,
-      type: 'INFO' as const,
-      link: '/guru/kehadiran',
-    }));
+    const recipientUsers = await prisma.user.findMany({
+      where: { id: { in: Array.from(recipientUserIds) } },
+      select: { id: true, role: true },
+    });
+    const roleMap = new Map<number, string>(recipientUsers.map((u) => [u.id, u.role]));
+
+    const supervisorNotifs = Array.from(recipientUserIds).map((userId) => {
+      const userRole = roleMap.get(userId);
+      const link = userRole === 'COMPANY_SUPERVISOR' ? '/industri/absensi' : '/guru/absensi';
+      return {
+        userId,
+        title: supervisorTitle,
+        message: supervisorMessage,
+        type: 'INFO' as const,
+        link,
+      };
+    });
 
     if (supervisorNotifs.length > 0) {
       await prisma.notification.createMany({

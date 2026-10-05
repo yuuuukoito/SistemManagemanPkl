@@ -266,13 +266,23 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
 
       if (req.user.id) recipientUserIds.delete(req.user.id);
 
-      const notificationsData = Array.from(recipientUserIds).map((userId) => ({
-        userId,
-        title: 'Jurnal Siswa Baru',
-        message: `${req.user?.name} mengunggah jurnal harian baru: "${activityTitle}"`,
-        type: 'INFO',
-        link: `/guru/review-jurnal/${journal.id}`,
-      }));
+      const recipientUsers = await prisma.user.findMany({
+        where: { id: { in: Array.from(recipientUserIds) } },
+        select: { id: true, role: true },
+      });
+      const roleMap = new Map<number, string>(recipientUsers.map((u) => [u.id, u.role]));
+
+      const notificationsData = Array.from(recipientUserIds).map((userId) => {
+        const userRole = roleMap.get(userId);
+        const link = userRole === 'COMPANY_SUPERVISOR' ? '/industri/jurnal' : `/guru/review-jurnal/${journal.id}`;
+        return {
+          userId,
+          title: 'Jurnal Siswa Baru',
+          message: `${req.user?.name} mengunggah jurnal harian baru: "${activityTitle}"`,
+          type: 'INFO' as const,
+          link,
+        };
+      });
 
       if (notificationsData.length > 0) {
         await prisma.notification.createMany({
@@ -398,13 +408,23 @@ export const updateJournal = async (req: AuthRequest, res: Response): Promise<vo
 
       if (req.user?.id) recipientUserIds.delete(req.user.id);
 
-      const notificationsData = Array.from(recipientUserIds).map((userId) => ({
-        userId,
-        title: 'Jurnal Siswa Menunggu Review',
-        message: `${req.user?.name} mengunggah/memperbarui jurnal harian: "${activityTitle || existingJournal.activityTitle}"`,
-        type: 'INFO',
-        link: `/guru/review-jurnal/${updated.id}`,
-      }));
+      const recipientUsers = await prisma.user.findMany({
+        where: { id: { in: Array.from(recipientUserIds) } },
+        select: { id: true, role: true },
+      });
+      const roleMap = new Map<number, string>(recipientUsers.map((u) => [u.id, u.role]));
+
+      const notificationsData = Array.from(recipientUserIds).map((userId) => {
+        const userRole = roleMap.get(userId);
+        const link = userRole === 'COMPANY_SUPERVISOR' ? '/industri/jurnal' : `/guru/review-jurnal/${updated.id}`;
+        return {
+          userId,
+          title: 'Jurnal Siswa Menunggu Review',
+          message: `${req.user?.name} mengunggah/memperbarui jurnal harian: "${activityTitle || existingJournal.activityTitle}"`,
+          type: 'INFO' as const,
+          link,
+        };
+      });
 
       if (notificationsData.length > 0) {
         await prisma.notification.createMany({

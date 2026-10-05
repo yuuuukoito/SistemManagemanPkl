@@ -44,6 +44,11 @@ export default function GuruAbsensiPage() {
 
   useEffect(() => {
     loadData();
+    const handleNewNotif = () => {
+      loadData();
+    };
+    window.addEventListener('pantau_new_notification', handleNewNotif);
+    return () => window.removeEventListener('pantau_new_notification', handleNewNotif);
   }, [statusFilter]);
 
   const filteredData = attendance.filter((item) => {

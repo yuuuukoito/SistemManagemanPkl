@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/authContext';
+import { useToast } from '@/lib/toastContext';
 import { api } from '@/lib/api';
 import { PantauLogo } from '@/components/common/PantauLogo';
 import { LogOut, Bell, CheckCheck, X, Trash2, Menu } from 'lucide-react';
@@ -14,11 +16,42 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebarOpen }) => {
   const { user, logout } = useAuth();
+  const { showToast } = useToast();
+  const router = useRouter();
+
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [showNotifDropdown, setShowNotifDropdown] = useState<boolean>(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
+  const knownNotifIdsRef = useRef<Set<number>>(new Set());
+  const isInitialLoadRef = useRef<boolean>(true);
+
+  // Play subtle sound chime for new incoming notifications
+  const playNotifSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.12); // A5
+
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    } catch {
+      // Audio autoplay policy fallback
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
@@ -46,16 +79,52 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
   const loadNotifications = async () => {
     if (!user) return;
-    const res = await api.get('/notifications');
-    if (res.success && res.data) {
-      setNotifications(res.data.notifications || []);
-      setUnreadCount(res.data.unreadCount || 0);
+    try {
+      const res = await api.get('/notifications');
+      if (res.success && res.data) {
+        const list = res.data.notifications || [];
+        setNotifications(list);
+        setUnreadCount(res.data.unreadCount || 0);
+
+        if (isInitialLoadRef.current) {
+          // Initialize known IDs so we don't alert old unread notifs on page refresh
+          list.forEach((n: any) => knownNotifIdsRef.current.add(n.id));
+          isInitialLoadRef.current = false;
+        } else {
+          // Detect brand new unread notifications that arrived while user is active
+          const brandNew = list.filter(
+            (n: any) => !n.isRead && !knownNotifIdsRef.current.has(n.id)
+          );
+
+          if (brandNew.length > 0) {
+            brandNew.forEach((n: any) => {
+              knownNotifIdsRef.current.add(n.id);
+              // Pop up toast alert on top of screen
+              showToast(
+                n.type === 'ERROR' ? 'error' : n.type === 'WARNING' ? 'warning' : 'info',
+                `🔔 ${n.title}: ${n.message}`,
+                5000
+              );
+            });
+
+            playNotifSound();
+
+            // Broadcast event so active views (e.g. attendance / journal list) can auto-refresh
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('pantau_new_notification', { detail: brandNew }));
+            }
+          }
+        }
+      }
+    } catch {
+      // Silent error during background poll
     }
   };
 
   useEffect(() => {
     loadNotifications();
-    const interval = setInterval(loadNotifications, 15000);
+    // Fast polling every 4 seconds for responsive real-time experience
+    const interval = setInterval(loadNotifications, 4000);
     return () => clearInterval(interval);
   }, [user]);
 
@@ -70,14 +139,42 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
     loadNotifications();
   };
 
+  // Convert raw notification link into correct current role's route
+  const getNormalizedLink = (rawLink?: string) => {
+    if (!rawLink) return '';
+    let link = rawLink.trim();
+
+    // Fix legacy /guru/kehadiran to /guru/absensi or /industri/absensi
+    if (link === '/guru/kehadiran' || link === '/guru/absensi') {
+      return user?.role === 'COMPANY_SUPERVISOR' ? '/industri/absensi' : '/guru/absensi';
+    }
+
+    // Role-specific mapping for company supervisors / mentors
+    if (user?.role === 'COMPANY_SUPERVISOR') {
+      if (link.startsWith('/guru/review-jurnal')) return '/industri/jurnal';
+      if (link.startsWith('/guru/absensi') || link.startsWith('/guru/kehadiran')) return '/industri/absensi';
+      if (link.startsWith('/guru/')) return '/industri/dashboard';
+    }
+
+    // Role-specific mapping for students
+    if (user?.role === 'STUDENT') {
+      if (link.startsWith('/guru/') || link.startsWith('/industri/') || link.startsWith('/admin/')) {
+        return '/siswa/dashboard';
+      }
+    }
+
+    return link;
+  };
+
   const handleNotificationClick = async (notif: any) => {
     setShowNotifDropdown(false);
     if (!notif.isRead) {
       await api.patch(`/notifications/${notif.id}/read`, {});
       loadNotifications();
     }
-    if (notif.link) {
-      window.location.href = notif.link;
+    const targetLink = getNormalizedLink(notif.link);
+    if (targetLink) {
+      router.push(targetLink);
     }
   };
 
