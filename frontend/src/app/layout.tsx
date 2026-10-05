@@ -5,6 +5,11 @@ import { ToastProvider } from '@/lib/toastContext';
 export const metadata = {
   title: 'Sistem Manajemen PKL Siswa - SMK RPL Digital Platform',
   description: 'Platform Digital Terintegrasi untuk Pengelolaan, Monitoring, Penilaian, dan Pelaporan Praktik Kerja Lapangan Siswa SMK.',
+  manifest: '/manifest.json',
+  icons: {
+    icon: '/icon.svg',
+    apple: '/icon.svg',
+  },
 };
 
 export default function RootLayout({

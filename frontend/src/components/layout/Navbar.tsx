@@ -7,7 +7,13 @@ import { useAuth } from '@/lib/authContext';
 import { useToast } from '@/lib/toastContext';
 import { api } from '@/lib/api';
 import { PantauLogo } from '@/components/common/PantauLogo';
-import { LogOut, Bell, CheckCheck, X, Trash2, Menu } from 'lucide-react';
+import { LogOut, Bell, CheckCheck, X, Trash2, Menu, BellRing } from 'lucide-react';
+import {
+  initSystemNotifications,
+  getNotificationPermission,
+  requestNotificationPermission,
+  sendSystemNotification,
+} from '@/lib/systemNotification';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -22,10 +28,32 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [showNotifDropdown, setShowNotifDropdown] = useState<boolean>(false);
+  const [notifPermission, setNotifPermission] = useState<string>('default');
 
   const notifRef = useRef<HTMLDivElement>(null);
   const knownNotifIdsRef = useRef<Set<number>>(new Set());
   const isInitialLoadRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    initSystemNotifications();
+    if (typeof window !== 'undefined') {
+      setNotifPermission(getNotificationPermission());
+    }
+  }, []);
+
+  const handleEnableNotification = async () => {
+    const granted = await requestNotificationPermission();
+    if (granted) {
+      setNotifPermission('granted');
+      showToast('success', '🔔 Gelembung notifikasi HP & Laptop berhasil diaktifkan!', 4000);
+      sendSystemNotification('PantauPKL Aktif 🚀', {
+        body: 'Notifikasi gelembung sistem siap menerima pembaruan presensi & logbook!',
+        url: user?.role === 'STUDENT' ? '/siswa/dashboard' : '/guru/dashboard',
+      });
+    } else {
+      showToast('warning', 'Izin notifikasi tidak diberikan atau diblokir di browser.', 4000);
+    }
+  };
 
   // Play subtle sound chime for new incoming notifications
   const playNotifSound = () => {
@@ -105,6 +133,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                 `🔔 ${n.title}: ${n.message}`,
                 5000
               );
+
+              // Native system notification (Android notification bar / Windows notification center)
+              const targetUrl = getNormalizedLink(n.link);
+              sendSystemNotification(n.title, {
+                body: n.message,
+                url: targetUrl,
+              });
             });
 
             playNotifSound();
@@ -254,6 +289,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
           {getRoleBadge(user?.role)}
         </div>
 
+        {/* Quick System Notif Permission Prompt Pill */}
+        {notifPermission !== 'granted' && (
+          <button
+            type="button"
+            onClick={handleEnableNotification}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer active:scale-95 shadow-2xs"
+            title="Klik untuk mengaktifkan notifikasi gelembung sistem di HP dan Laptop"
+          >
+            <BellRing className="w-3.5 h-3.5 text-amber-600 animate-bounce" />
+            <span className="hidden sm:inline">Aktifkan Notif HP</span>
+            <span className="sm:hidden">Notif HP</span>
+          </button>
+        )}
+
         {/* Notification Bell Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
@@ -309,6 +358,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                   </button>
                 </div>
               </div>
+
+              {/* Native System Push Notification Permission Activation Banner */}
+              {notifPermission !== 'granted' && (
+                <div className="p-3 bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 border-b border-teal-100 flex items-center justify-between gap-2.5">
+                  <div className="text-[11px] text-teal-950 leading-snug">
+                    <span className="font-bold flex items-center gap-1.5 text-teal-900">
+                      <BellRing className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                      Aktifkan Gelembung Notifikasi HP & Laptop
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                      Agar notifikasi muncul di bar HP saat membuka aplikasi lain.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleEnableNotification}
+                    className="px-3 py-1.5 bg-[#00695C] hover:bg-[#004D40] text-white text-[11px] font-bold rounded-xl shrink-0 transition shadow-xs cursor-pointer active:scale-95"
+                  >
+                    Aktifkan
+                  </button>
+                </div>
+              )}
 
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                 {notifications.length === 0 ? (

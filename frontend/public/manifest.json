@@ -1,0 +1,17 @@
+{
+  "name": "PantauPKL - Sistem Manajemen PKL",
+  "short_name": "PantauPKL",
+  "description": "Platform Manajemen dan Monitoring PKL Siswa SMK Digital",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#004D40",
+  "theme_color": "#00695C",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
