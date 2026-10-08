@@ -23,6 +23,23 @@ export const getSettings = async (req: AuthRequest, res: Response): Promise<void
       settingsMap[s.key] = s.value;
     });
 
+    // Ensure admin_phone is always populated from SystemSetting or SUPER_ADMIN user
+    if (!settingsMap.admin_phone) {
+      const admin = await prisma.user.findFirst({
+        where: {
+          role: { in: ['SUPER_ADMIN', 'ADMIN_PKL'] },
+          isActive: true,
+          phone: { not: '' },
+        },
+        orderBy: { id: 'asc' },
+        select: { phone: true },
+      });
+      if (admin?.phone) {
+        settingsMap.admin_phone = admin.phone;
+      }
+    }
+    settingsMap.adminPhone = settingsMap.admin_phone || '';
+
     let targetCompanyId: number | null = companyId ? Number(companyId) : null;
 
     if (!targetCompanyId && req.user?.role === 'STUDENT' && req.user.studentId) {

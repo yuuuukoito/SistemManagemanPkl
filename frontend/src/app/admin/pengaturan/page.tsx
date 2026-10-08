@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { useAuth } from '@/lib/authContext';
 import { api } from '@/lib/api';
 import {
   Clock,
@@ -53,11 +54,13 @@ interface CompanyItem {
 const ALL_DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 export default function AdminPengaturanPage() {
+  const { user } = useAuth();
   const [companies, setCompanies] = useState<CompanyItem[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<number | null>(null);
   const [loadingCompanies, setLoadingCompanies] = useState(true);
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingPhone, setSavingPhone] = useState(false);
 
   // Form states
   const [checkInTime, setCheckInTime] = useState('08:00');
@@ -68,7 +71,7 @@ export default function AdminPengaturanPage() {
   const [radiusMeters, setRadiusMeters] = useState(50);
   const [requireSelfie, setRequireSelfie] = useState(true);
   const [workDays, setWorkDays] = useState<string[]>(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']);
-  const [adminPhone, setAdminPhone] = useState('');
+  const [adminPhone, setAdminPhone] = useState(user?.phone || '081392950231');
 
   // Placements / Students for selected company
   const [connectedStudents, setConnectedStudents] = useState<any[]>([]);
@@ -77,6 +80,15 @@ export default function AdminPengaturanPage() {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [copySourceId, setCopySourceId] = useState<number | null>(null);
+
+  // 0. Fetch Admin Contact immediately on mount
+  useEffect(() => {
+    api.get('/auth/admin-contact').then((res) => {
+      if (res.success && res.data?.phone) {
+        setAdminPhone(res.data.phone);
+      }
+    }).catch(() => {});
+  }, []);
 
   // 1. Fetch Companies List
   useEffect(() => {
@@ -116,7 +128,7 @@ export default function AdminPengaturanPage() {
           setLongitude(s.longitude ? parseFloat(s.longitude) : 110.37521);
           setRadiusMeters(s.radiusMeters ? parseInt(s.radiusMeters) : 50);
           setRequireSelfie(s.requireSelfie === true || s.requireSelfie === 'true');
-          if (s.admin_phone) setAdminPhone(s.admin_phone);
+          if (s.admin_phone || s.adminPhone) setAdminPhone(s.admin_phone || s.adminPhone);
 
           if (s.workDays) {
             const daysArr = typeof s.workDays === 'string' ? s.workDays.split(',') : s.workDays;
@@ -141,6 +153,33 @@ export default function AdminPengaturanPage() {
 
     loadCompanySettings();
   }, [selectedCompanyId]);
+
+  const handleSaveAdminPhone = async () => {
+    if (!adminPhone.trim()) return;
+    setSavingPhone(true);
+    setFeedback(null);
+    try {
+      const res = await api.post('/settings', { adminPhone: adminPhone.trim() });
+      if (res.success) {
+        setFeedback({
+          type: 'success',
+          text: `Nomor WhatsApp bantuan login "${adminPhone.trim()}" berhasil disimpan ke sistem!`,
+        });
+      } else {
+        setFeedback({
+          type: 'error',
+          text: res.message || 'Gagal menyimpan nomor WhatsApp bantuan.',
+        });
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Terjadi kesalahan saat menyimpan nomor WhatsApp.',
+      });
+    } finally {
+      setSavingPhone(false);
+    }
+  };
 
   const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
 
@@ -530,25 +569,37 @@ export default function AdminPengaturanPage() {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Nomor WhatsApp Administrator
                 </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
-                    value={adminPhone}
-                    onChange={(e) => setAdminPhone(e.target.value)}
-                    placeholder="081234567890"
-                    className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
-                  />
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      value={adminPhone}
+                      onChange={(e) => setAdminPhone(e.target.value)}
+                      placeholder={user?.phone || '081392950231'}
+                      className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingPhone || !adminPhone.trim()}
+                    onClick={handleSaveAdminPhone}
+                    className="px-3.5 py-2 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
+                    title="Simpan nomor WhatsApp bantuan langsung"
+                  >
+                    {savingPhone ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>Simpan WA</span>
+                  </button>
                 </div>
                 <div className="mt-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-[11px]">
                   <span className="text-slate-500">Pratinjau link Login:</span>
                   <a
-                    href={`https://wa.me/${(adminPhone || '081234567890').replace(/^0/, '62').replace(/\D/g, '')}?text=${encodeURIComponent('Halo Admin, saya mengalami kendala masuk ke sistem PKL.')}`}
+                    href={`https://wa.me/${(adminPhone || user?.phone || '081392950231').replace(/^0/, '62').replace(/\D/g, '')}?text=${encodeURIComponent('Halo Admin, saya mengalami kendala masuk ke sistem PKL.')}`}
                     target="_blank"
                     rel="noreferrer"
                     className="font-bold text-[#00695C] hover:underline flex items-center gap-1 font-mono"
                   >
-                    wa.me/{(adminPhone || '081234567890').replace(/^0/, '62').replace(/\D/g, '')} <ExternalLink className="w-3 h-3" />
+                    wa.me/{(adminPhone || user?.phone || '081392950231').replace(/^0/, '62').replace(/\D/g, '')} <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
               </div>
