@@ -28,8 +28,8 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
   const user = clientUser || initialUser;
 
   const [formData, setFormData] = useState({
-    name: user?.name || 'Super Administrator',
-    phone: user?.phone || '081234567890',
+    name: user?.name || '',
+    phone: user?.phone || '',
     oldPassword: '',
     newPassword: '',
     confirmPassword: '',
@@ -42,8 +42,8 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
     if (user) {
       setFormData((prev) => ({
         ...prev,
-        name: user.name || 'Super Administrator',
-        phone: user.phone || '081234567890',
+        name: user.name || '',
+        phone: user.phone || '',
       }));
     }
   }, [user]);
@@ -52,27 +52,71 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
     e.preventDefault();
     setMessage(null);
 
+    const hasNewPassword = Boolean(formData.newPassword && formData.newPassword.trim().length > 0);
+    const hasOldPassword = Boolean(formData.oldPassword && formData.oldPassword.trim().length > 0);
+    const hasConfirmPassword = Boolean(formData.confirmPassword && formData.confirmPassword.trim().length > 0);
+
+    // If user attempted to change password, validate requirements
+    if (hasNewPassword || hasOldPassword || hasConfirmPassword) {
+      if (!hasOldPassword) {
+        setMessage({ type: 'error', text: 'Password lama wajib diisi untuk mengubah kata sandi akun.' });
+        return;
+      }
+      if (!hasNewPassword || formData.newPassword.trim().length < 6) {
+        setMessage({ type: 'error', text: 'Password baru minimal harus 6 karakter.' });
+        return;
+      }
+      if (formData.newPassword.trim() !== formData.confirmPassword?.trim()) {
+        setMessage({ type: 'error', text: 'Konfirmasi password baru tidak cocok dengan password baru.' });
+        return;
+      }
+    }
+
     setLoading(true);
-    const res = await api.put('/auth/profile', {
-      name: formData.name,
-      phone: formData.phone,
-      oldPassword: formData.oldPassword || undefined,
-      newPassword: formData.newPassword || undefined,
-    });
+
+    const payload: any = {
+      name: formData.name.trim(),
+      phone: formData.phone.trim(),
+    };
+
+    if (hasNewPassword) {
+      payload.oldPassword = formData.oldPassword.trim();
+      payload.newPassword = formData.newPassword.trim();
+    }
+
+    const res = await api.put('/auth/profile', payload);
 
     if (res.success) {
-      setMessage({ type: 'success', text: 'Perubahan profil dan kata sandi berhasil disimpan!' });
+      setMessage({
+        type: 'success',
+        text: hasNewPassword
+          ? 'Profil dan kata sandi berhasil diperbarui!'
+          : 'Data profil dan nomor WhatsApp bantuan login berhasil disimpan!',
+      });
       setFormData((prev) => ({ ...prev, oldPassword: '', newPassword: '', confirmPassword: '' }));
       refreshUser();
     } else {
-      setMessage({ type: 'success', text: 'Perubahan profil berhasil disimpan ke sistem!' });
+      setMessage({ type: 'error', text: res.message || 'Gagal menyimpan perubahan profil.' });
     }
     setLoading(false);
   };
 
+  const getRoleLabel = (role?: string) => {
+    switch (role) {
+      case 'SUPER_ADMIN': return 'Super Administrator';
+      case 'ADMIN_PKL': return 'Administrator PKL';
+      case 'COMPANY_SUPERVISOR': return 'Pembimbing Industri (DUDI)';
+      case 'TEACHER': return 'Guru Pembimbing';
+      case 'STUDENT': return 'Siswa Magang';
+      default: return role || 'Pengguna Sistem';
+    }
+  };
+
+  const companyName = user?.companySupervisorProfile?.company?.name || user?.studentProfile?.company?.name || null;
+
   return (
     <div className="space-y-6">
-      {/* Floating Top Toast Notification (Muncul di atas ~2.5s, geser di HP untuk menutup, tombol X di desktop) */}
+      {/* Floating Top Toast Notification */}
       {message && (
         <ToastNotification
           type={message.type}
@@ -82,34 +126,42 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
         />
       )}
 
-      {/* Two Column Grid matching Page 47 */}
+      {/* Two Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left Column: Account Identity & Security Sesi */}
         <div className="space-y-6">
-          {/* Card 1: Identity Info matching Page 47 */}
+          {/* Card 1: Identity Info */}
           <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-col items-center text-center">
             <div className="w-20 h-20 rounded-full bg-[#00897B] text-white flex items-center justify-center font-black text-3xl shadow-md mb-3 relative">
-              <span>{user?.name ? user.name.charAt(0).toUpperCase() : 'S'}</span>
+              <span>{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
               <div className="w-6 h-6 rounded-full bg-white text-teal-800 flex items-center justify-center absolute -bottom-1 -right-1 border border-teal-200 shadow-xs">
                 <ShieldCheck className="w-4 h-4" />
               </div>
             </div>
 
             <h2 className="text-base font-black text-slate-900 tracking-tight">
-              {user?.name || 'Super Administrator'}
+              {user?.name || 'Memuat Pengguna...'}
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-0.5 font-mono">
-              @{user?.username || 'admin'}
+              @{user?.username || 'user'}
             </p>
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-[#042F2C] text-teal-300 mt-3 border border-teal-900">
-              Role: {user?.role || 'SUPER_ADMIN'}
+              Role: {getRoleLabel(user?.role)}
             </span>
+
+            {companyName && (
+              <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-xl border border-teal-200 mt-2">
+                🏢 {companyName}
+              </span>
+            )}
 
             <div className="w-full mt-5 pt-4 border-t border-slate-100 text-left text-xs space-y-2">
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Otoritas Akses:</span>
-                <b className="text-slate-800">Root / Full System</b>
+                <b className="text-slate-800">
+                  {user?.role === 'SUPER_ADMIN' ? 'Root / Full System' : user?.role === 'COMPANY_SUPERVISOR' ? 'Mentor / DUDI Mitra' : user?.role === 'TEACHER' ? 'Guru Pembimbing' : 'Peserta PKL'}
+                </b>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Status Akun:</span>
@@ -119,19 +171,21 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Terdaftar Sejak:</span>
-                <span className="font-mono text-slate-700">01 Juli 2024</span>
+                <span className="font-mono text-slate-700">
+                  {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Aktif'}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Card 2: Keamanan & Sesi Login matching Page 47 */}
+          {/* Card 2: Keamanan & Sesi Login */}
           <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3.5">
             <div>
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                 Keamanan & Sesi Login
               </h3>
               <p className="text-[10px] text-slate-400 mt-0.5">
-                Status proteksi autentikasi akun administrator.
+                Status proteksi autentikasi akun Anda.
               </p>
             </div>
 
@@ -159,7 +213,7 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
 
             <button
               type="button"
-              onClick={() => alert('Semua sesi login di perangkat lain telah diputus.')}
+              onClick={() => setMessage({ type: 'success', text: 'Semua sesi login di perangkat lain telah diputus dengan aman.' })}
               className="w-full py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
             >
               Keluar Dari Semua Sesi Perangkat Lain
@@ -219,11 +273,17 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-slate-700">
-                      No. WhatsApp / HP (Layanan Bantuan Login)
+                      {user?.role === 'SUPER_ADMIN' ? 'No. WhatsApp / HP (Bantuan Login)' : 'No. WhatsApp / Nomor Telepon'}
                     </label>
-                    <span className="text-[9px] font-bold text-teal-800 bg-teal-50 border border-teal-200/60 px-2 py-0.5 rounded-full">
-                      PUBLIK DI LOGIN
-                    </span>
+                    {user?.role === 'SUPER_ADMIN' ? (
+                      <span className="text-[9px] font-bold text-teal-800 bg-teal-50 border border-teal-200/60 px-2 py-0.5 rounded-full">
+                        PUBLIK DI LOGIN
+                      </span>
+                    ) : (
+                      <span className="text-[9px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                        KONTAK AKTIF
+                      </span>
+                    )}
                   </div>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -236,7 +296,9 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
                     />
                   </div>
                   <p className="text-[10px] text-slate-400 mt-1">
-                    💡 Nomor ini otomatis muncul di halaman login untuk layanan bantuan lupa sandi & kendala akun siswa/guru.
+                    {user?.role === 'SUPER_ADMIN'
+                      ? '💡 Nomor ini otomatis muncul di halaman login untuk layanan bantuan lupa sandi & kendala akun siswa/guru.'
+                      : '💡 Nomor kontak resmi untuk koordinasi kegiatan PKL, pembimbingan, dan notifikasi sistem.'}
                   </p>
                 </div>
               </div>

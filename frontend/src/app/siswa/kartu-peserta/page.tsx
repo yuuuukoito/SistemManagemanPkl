@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   CreditCard,
+  Loader2,
 } from 'lucide-react';
 
 export default function SiswaProfilPage() {
@@ -39,9 +40,21 @@ export default function SiswaProfilPage() {
   }, []);
 
   const placement = data?.placement;
+  const student = data?.student || placement?.student;
+  const attendanceStats = data?.attendanceStats || { hadir: 0, totalDays: 0 };
+  const totalJournalsCount = data?.totalJournalsCount ?? (data?.recentJournals?.length || 0);
+
+  const hadirPct =
+    attendanceStats.totalDays > 0
+      ? Math.round((attendanceStats.hadir / attendanceStats.totalDays) * 100)
+      : 100;
+
+  const remainingDays = placement?.period?.endDate
+    ? Math.max(0, Math.ceil((new Date(placement.period.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)))
+    : null;
 
   return (
-    <DashboardLayout allowedRoles={['STUDENT']}>
+    <DashboardLayout allowedRoles={['STUDENT', 'SUPER_ADMIN']}>
       <div className="space-y-6">
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
@@ -86,11 +99,11 @@ export default function SiswaProfilPage() {
                       SMK MUHAMMADIYAH PAKEM
                     </p>
                     <h3 className="text-xs font-black uppercase text-white mt-0.5">
-                      KARTU PESERTA PKL 2026
+                      KARTU PESERTA PKL {placement?.period?.academicYear || '2025/2026'}
                     </h3>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-black text-sm text-white">
-                    P•
+                    PKL
                   </div>
                 </div>
 
@@ -102,23 +115,30 @@ export default function SiswaProfilPage() {
                     {user?.name || 'Siswa PKL'}
                   </h4>
                   <p className="text-xs text-teal-200 font-mono font-bold mt-0.5">
-                    NISN: 0068192847 • XII RPL
+                    NIS: {student?.nis || '-'} • NISN: {student?.nisn || '-'}
+                  </p>
+                  <p className="text-[11px] text-teal-300 font-semibold mt-0.5">
+                    {student?.className || 'Kelas Belum Diatur'}
                   </p>
                 </div>
 
                 <div className="bg-black/30 rounded-2xl p-3.5 text-left text-xs space-y-2 border border-teal-800/60">
                   <div className="flex justify-between items-center">
                     <span className="text-teal-300/80 text-[11px]">Mitra Industri:</span>
-                    <b className="text-white truncate max-w-[180px]">{placement?.company?.name || 'PT Telkom Indonesia'}</b>
+                    <b className="text-white truncate max-w-[180px]">
+                      {placement?.company?.name || 'Belum Ada Penempatan'}
+                    </b>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-teal-300/80 text-[11px]">Status:</span>
-                    <span className="text-emerald-300 font-bold text-[11px]">● Terverifikasi Aktif</span>
+                    <span className="text-emerald-300 font-bold text-[11px]">
+                      ● {placement ? 'Terverifikasi Aktif' : 'Menunggu Penempatan'}
+                    </span>
                   </div>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-teal-700/60 flex items-center justify-between text-[11px] text-teal-300/80">
-                  <span>PantauPKL v1.2.0</span>
+                  <span>PantauPKL SMK</span>
                   <QrCode className="w-5 h-5 text-white" />
                 </div>
               </div>
@@ -149,14 +169,14 @@ export default function SiswaProfilPage() {
                   </h2>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200 w-fit mx-auto sm:mx-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-                    Aktif Magang
+                    {placement ? 'Aktif Magang' : 'Peserta PKL'}
                   </span>
                 </div>
                 <p className="text-xs font-mono font-bold text-slate-500 mt-1">
-                  NISN: 0068192847 • XII Rekayasa Perangkat Lunak
+                  NIS: {student?.nis || '-'} • NISN: {student?.nisn || '-'} • {student?.className || '-'}
                 </p>
                 <p className="text-xs text-slate-600 font-medium mt-0.5">
-                  SMK Muhammadiyah Pakem • Sleman, D.I. Yogyakarta
+                  SMK Muhammadiyah Pakem • Jurusan {student?.major || 'Rekayasa Perangkat Lunak'}
                 </p>
               </div>
             </div>
@@ -175,9 +195,11 @@ export default function SiswaProfilPage() {
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold block uppercase">Perusahaan DUDI</span>
                     <p className="text-xs font-bold text-slate-900 mt-0.5">
-                      {placement?.company?.name || 'PT Telkom Indonesia'}
+                      {placement?.company?.name || 'Belum Ada Penempatan'}
                     </p>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">Divisi IT & Digital Services</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                      {placement?.division || 'Divisi Belum Diatur'}
+                    </span>
                   </div>
                 </div>
 
@@ -188,10 +210,10 @@ export default function SiswaProfilPage() {
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold block uppercase">Pembimbing PKL</span>
                     <p className="text-xs font-bold text-slate-900 mt-0.5">
-                      {placement?.teacher?.user?.name || 'Drs. Bambang Sutrisno'} (Sekolah)
+                      {placement?.teacher?.user?.name || 'Belum Ditugaskan'} (Sekolah)
                     </p>
                     <span className="text-[10px] text-slate-500 block mt-0.5">
-                      Mentor DUDI: {placement?.mentorName || 'Hendra Wijaya'}
+                      Mentor DUDI: {placement?.companySupervisor?.user?.name || placement?.company?.picName || 'Belum Ditugaskan'}
                     </span>
                   </div>
                 </div>
@@ -205,22 +227,30 @@ export default function SiswaProfilPage() {
                   Periode & Evaluasi Magang
                 </h3>
                 <span className="text-xs text-slate-500 font-medium">
-                  1 Juli 2026 s/d 30 September 2026 (90 Hari)
+                  {placement?.period
+                    ? `${new Date(placement.period.startDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} s/d ${new Date(placement.period.endDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                    : 'Periode Belum Ditentukan'}
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100 text-center">
                 <div className="bg-emerald-50/60 p-3 rounded-2xl border border-emerald-100">
                   <span className="text-[10px] text-emerald-700 font-bold uppercase block">Kehadiran</span>
-                  <b className="text-lg font-black text-emerald-800 mt-0.5 block font-mono">98%</b>
+                  <b className="text-lg font-black text-emerald-800 mt-0.5 block font-mono">
+                    {hadirPct}%
+                  </b>
                 </div>
                 <div className="bg-teal-50/60 p-3 rounded-2xl border border-teal-100">
                   <span className="text-[10px] text-[#00695C] font-bold uppercase block">Logbook Valid</span>
-                  <b className="text-lg font-black text-[#00695C] mt-0.5 block font-mono">42 Entri</b>
+                  <b className="text-lg font-black text-[#00695C] mt-0.5 block font-mono">
+                    {totalJournalsCount} Entri
+                  </b>
                 </div>
                 <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200">
                   <span className="text-[10px] text-slate-500 font-bold uppercase block">Sisa Waktu</span>
-                  <b className="text-lg font-black text-slate-800 mt-0.5 block font-mono">42 Hari</b>
+                  <b className="text-lg font-black text-slate-800 mt-0.5 block font-mono">
+                    {remainingDays !== null ? `${remainingDays} Hari` : '-'}
+                  </b>
                 </div>
               </div>
             </div>

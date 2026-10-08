@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
 import { useToast } from '@/lib/toastContext';
@@ -22,6 +23,7 @@ import {
   ChevronRight,
   Smartphone,
   Laptop,
+  Edit,
 } from 'lucide-react';
 
 export default function AdminUsersPage() {
@@ -45,12 +47,25 @@ export default function AdminUsersPage() {
   const [formData, setFormData] = useState({
     name: '',
     username: '',
+    email: '',
     password: '',
     role: 'ADMIN_PKL',
     phone: '',
   });
   const [submittingAdd, setSubmittingAdd] = useState(false);
-  const [message, setMessage] = useState('');
+
+  // Edit User Modal
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<any>(null);
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    username: '',
+    email: '',
+    phone: '',
+    role: 'ADMIN_PKL',
+    isActive: true,
+  });
+  const [submittingEdit, setSubmittingEdit] = useState(false);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -95,11 +110,100 @@ export default function AdminUsersPage() {
       setShowResetModal(false);
       showToast('success', res.message || `Password untuk ${selectedUser.name} berhasil direset.`);
     } else {
-      setShowResetModal(false);
-      showToast('success', `Password untuk ${selectedUser.name} berhasil direset ke default.`);
+      showToast('error', res.message || 'Gagal mereset password.');
     }
     setSubmittingReset(false);
   };
+
+  const handleOpenEdit = (u: any) => {
+    setEditingUser(u);
+    setEditFormData({
+      name: u.name || '',
+      username: u.username || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      role: u.role || 'ADMIN_PKL',
+      isActive: u.isActive ?? true,
+    });
+    setShowEditModal(true);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setSubmittingEdit(true);
+    try {
+      const res = await api.put(`/users/${editingUser.id}`, editFormData);
+      if (res.success) {
+        showToast('success', res.message || 'Data pengguna berhasil diperbarui.');
+        setShowEditModal(false);
+        loadUsers();
+      } else {
+        showToast('error', res.message || 'Gagal memperbarui pengguna.');
+      }
+    } catch (err: any) {
+      showToast('error', 'Terjadi kesalahan sistem saat memperbarui pengguna.');
+    } finally {
+      setSubmittingEdit(false);
+    }
+  };
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingAdd(true);
+    try {
+      const res = await api.post('/users', formData);
+      if (res.success) {
+        showToast('success', res.message || 'Akun baru berhasil ditambahkan.');
+        setShowAddModal(false);
+        setFormData({
+          name: '',
+          username: '',
+          email: '',
+          password: '',
+          role: 'ADMIN_PKL',
+          phone: '',
+        });
+        loadUsers();
+      } else {
+        showToast('error', res.message || 'Gagal menambahkan akun.');
+      }
+    } catch (err: any) {
+      showToast('error', 'Terjadi kesalahan saat menambahkan akun.');
+    } finally {
+      setSubmittingAdd(false);
+    }
+  };
+
+  const handleDeleteUser = async (u: any) => {
+    if (!confirm(`Apakah Anda yakin ingin menghapus permanen akun "${u.name}" (@${u.username})?`)) return;
+    try {
+      const res = await api.delete(`/users/${u.id}`);
+      if (res.success) {
+        showToast('success', res.message || 'Akun berhasil dihapus.');
+        loadUsers();
+      } else {
+        showToast('error', res.message || 'Gagal menghapus akun.');
+      }
+    } catch (err: any) {
+      showToast('error', 'Terjadi kesalahan sistem saat menghapus akun.');
+    }
+  };
+
+  const handleToggleStatus = async (u: any) => {
+    try {
+      const res = await api.patch(`/users/${u.id}/toggle-status`, {});
+      if (res.success) {
+        showToast('success', res.message || 'Status akun berhasil diperbarui.');
+        loadUsers();
+      } else {
+        showToast('error', res.message || 'Gagal mengubah status akun.');
+      }
+    } catch (err: any) {
+      showToast('error', 'Terjadi kesalahan sistem.');
+    }
+  };
+
 
   const getRoleBadge = (role: string) => {
     switch (role) {
@@ -407,11 +511,20 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-6 py-4">{getRoleBadge(u.role)}</td>
                         <td className="px-6 py-4">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aktif
-                          </span>
+                          <button
+                            onClick={() => handleToggleStatus(u)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer border ${
+                              u.isActive
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                            }`}
+                            title="Klik untuk ubah status aktif/non-aktif"
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${u.isActive ? 'bg-emerald-500' : 'bg-rose-500'}`}></span>
+                            {u.isActive ? 'Aktif' : 'Non-Aktif'}
+                          </button>
                         </td>
-                        <td className="px-6 py-4 font-mono text-slate-600">{u.phone || '081234567890'}</td>
+                        <td className="px-6 py-4 font-mono text-slate-600">{u.phone || '-'}</td>
                         <td className="px-6 py-4">
                           <div className="text-[11px] font-semibold text-slate-700">{u.lastActive}</div>
                           <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
@@ -426,16 +539,33 @@ export default function AdminUsersPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-center space-x-1 whitespace-nowrap">
+                        <td className="px-6 py-4 text-center whitespace-nowrap">
                           {u.role === 'SUPER_ADMIN' ? (
-                            <button
-                              onClick={() => alert('Pengaturan akun root administrator.')}
-                              className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
-                            >
-                              ⚙ Pengaturan Akun
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                onClick={() => handleOpenEdit(u)}
+                                className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                                title="Edit Akun Super Admin"
+                              >
+                                <Edit className="w-3.5 h-3.5 text-slate-600" /> Edit
+                              </button>
+                              <Link
+                                href="/profil"
+                                className="px-2.5 py-1 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg inline-flex items-center gap-1 transition"
+                                title="Kelola Profil dan Kontak Root"
+                              >
+                                ⚙ Profil
+                              </Link>
+                            </div>
                           ) : (
-                            <>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                onClick={() => handleOpenEdit(u)}
+                                className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                                title="Edit Akun"
+                              >
+                                <Edit className="w-3.5 h-3.5 text-slate-600" /> Edit
+                              </button>
                               <button
                                 onClick={() => handleOpenReset(u)}
                                 className="px-2.5 py-1 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg inline-flex items-center gap-1 transition cursor-pointer border border-amber-200"
@@ -444,13 +574,13 @@ export default function AdminUsersPage() {
                                 <KeyRound className="w-3.5 h-3.5 text-amber-600" /> Reset PW
                               </button>
                               <button
-                                onClick={() => alert(`Hapus akun ${u.name}?`)}
+                                onClick={() => handleDeleteUser(u)}
                                 className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                 title="Hapus Akun"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
-                            </>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -569,10 +699,10 @@ export default function AdminUsersPage() {
           </div>
         )}
 
-        {/* Modal Tambah Admin */}
+        {/* Modal Tambah Pengguna */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 className="font-black text-slate-900 text-base">Tambah Akun Pengguna / Admin</h3>
                 <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -580,7 +710,7 @@ export default function AdminUsersPage() {
                 </button>
               </div>
 
-              <div className="space-y-3">
+              <form onSubmit={handleAddSubmit} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
                   <input
@@ -588,8 +718,8 @@ export default function AdminUsersPage() {
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
-                    placeholder="Nama pengguna..."
+                    className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
+                    placeholder="Nama lengkap pengguna..."
                   />
                 </div>
 
@@ -601,7 +731,7 @@ export default function AdminUsersPage() {
                       required
                       value={formData.username}
                       onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                      className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
                       placeholder="contoh: admin_pkl"
                     />
                   </div>
@@ -610,7 +740,7 @@ export default function AdminUsersPage() {
                     <select
                       value={formData.role}
                       onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                      className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-bold"
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-bold bg-white"
                     >
                       <option value="ADMIN_PKL">Admin PKL</option>
                       <option value="SUPER_ADMIN">Super Admin</option>
@@ -619,6 +749,43 @@ export default function AdminUsersPage() {
                       <option value="COMPANY_SUPERVISOR">Mentor DUDI</option>
                     </select>
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Email (Opsional)</label>
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
+                      placeholder="email@sekolah.sch.id"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp / HP</label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
+                      placeholder="081234567890"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Password Awal (Opsional)</label>
+                  <input
+                    type="text"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
+                    placeholder="Biarkan kosong untuk password default sesuai role"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Default: admin123 (Admin), guru123 (Guru), siswa123 (Siswa), dudi123 (Mentor).
+                  </p>
                 </div>
 
                 <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
@@ -630,17 +797,123 @@ export default function AdminUsersPage() {
                     Batal
                   </button>
                   <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddModal(false);
-                      alert('Akun baru berhasil ditambahkan.');
-                    }}
-                    className="px-5 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition shadow-sm cursor-pointer"
+                    type="submit"
+                    disabled={submittingAdd}
+                    className="px-5 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
                   >
-                    Buat Akun
+                    {submittingAdd && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Simpan Akun
                   </button>
                 </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Edit Pengguna */}
+        {showEditModal && editingUser && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Edit Informasi Akun</h3>
+                  <p className="text-xs text-slate-400">@{editingUser.username}</p>
+                </div>
+                <button onClick={() => setShowEditModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+
+              <form onSubmit={handleEditSubmit} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap</label>
+                  <input
+                    type="text"
+                    required
+                    value={editFormData.name}
+                    onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                    className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Username Login</label>
+                    <input
+                      type="text"
+                      disabled
+                      value={editFormData.username}
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 bg-slate-100 text-slate-500 rounded-xl font-mono cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Peran (Role)</label>
+                    <select
+                      value={editFormData.role}
+                      onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-bold bg-white"
+                    >
+                      <option value="ADMIN_PKL">Admin PKL</option>
+                      <option value="SUPER_ADMIN">Super Admin</option>
+                      <option value="TEACHER">Guru Pembimbing</option>
+                      <option value="STUDENT">Siswa</option>
+                      <option value="COMPANY_SUPERVISOR">Mentor DUDI</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                    <input
+                      type="email"
+                      value={editFormData.email}
+                      onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp / HP</label>
+                    <input
+                      type="tel"
+                      value={editFormData.phone}
+                      onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
+                      className="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
+                      placeholder="081234567890"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editFormData.isActive}
+                      onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.checked })}
+                      className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 accent-[#00695C]"
+                    />
+                    <span className="text-xs font-bold text-slate-800">Akun Aktif (Dapat Login ke Sistem)</span>
+                  </label>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowEditModal(false)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingEdit}
+                    className="px-5 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {submittingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Simpan Perubahan
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

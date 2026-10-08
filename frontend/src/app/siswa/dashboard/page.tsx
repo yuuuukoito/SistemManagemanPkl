@@ -93,7 +93,7 @@ export default function SiswaDashboardPage() {
                       </span>
                     </div>
                     <p className="text-xs text-teal-100 font-medium mt-0.5">
-                      SMK Muhammadiyah Pakem • Kompetensi Keahlian
+                      SMK Muhammadiyah Pakem • {stats?.student?.className || placement?.student?.className || 'Peserta PKL'}
                     </p>
                     <p className="text-xs text-teal-300 font-semibold flex items-center gap-1.5 mt-1">
                       <Building2 className="w-3.5 h-3.5" />
@@ -326,17 +326,17 @@ export default function SiswaDashboardPage() {
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
                   <span className="text-[10px] font-bold text-slate-400 block">MITRA INDUSTRI (DUDI)</span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">
-                    {placement?.company?.name || 'PT Telkom Indonesia'}
+                    {placement?.company?.name || 'Belum Ditempatkan'}
                   </span>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
-                    {placement?.company?.address || 'Yogyakarta, Indonesia'}
+                    {placement?.company?.address || 'Alamat lokasi DUDI belum diatur'}
                   </span>
                 </div>
 
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
                   <span className="text-[10px] font-bold text-slate-400 block">GURU PEMBIMBING SEKOLAH</span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">
-                    {placement?.teacher?.user?.name || 'Drs. Bambang Sutrisno, M.Pd.'}
+                    {placement?.teacher?.user?.name || 'Belum Ditugaskan'}
                   </span>
                   <span className="text-[11px] text-teal-700 font-semibold block mt-0.5">
                     SMK Muhammadiyah Pakem
@@ -346,10 +346,10 @@ export default function SiswaDashboardPage() {
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
                   <span className="text-[10px] font-bold text-slate-400 block">MENTOR / SUPERVISOR INDUSTRI</span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">
-                    {placement?.mentorName || 'Hendra Wijaya, S.Kom.'}
+                    {placement?.companySupervisor?.user?.name || placement?.company?.picName || 'Belum Ditugaskan'}
                   </span>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
-                    Divisi IT & Network Operations
+                    {placement?.division || 'Divisi Penempatan PKL'}
                   </span>
                 </div>
               </div>

@@ -57,17 +57,16 @@ const notifyAttendanceRecipients = async (
       },
     });
 
-    // 2. Collect recipient user IDs for supervisors and admins
+    // 2. Collect recipient user IDs: ONLY teacher & DUDI supervisor assigned to placement
     const recipientUserIds = new Set<number>();
 
+    // Guru pembimbing penempatan
     if (placement?.teacherId) {
       const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
       if (teacher) recipientUserIds.add(teacher.userId);
-    } else {
-      const teachers = await prisma.teacher.findMany({ select: { userId: true } });
-      teachers.forEach((t) => recipientUserIds.add(t.userId));
     }
 
+    // Pembimbing DUDI / Perusahaan penempatan
     if (placement?.companySupervisorId) {
       const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
       if (supervisor) recipientUserIds.add(supervisor.userId);
@@ -78,12 +77,6 @@ const notifyAttendanceRecipients = async (
       });
       supervisors.forEach((s) => recipientUserIds.add(s.userId));
     }
-
-    const admins = await prisma.user.findMany({
-      where: { role: { in: ['SUPER_ADMIN', 'ADMIN_PKL'] } },
-      select: { id: true },
-    });
-    admins.forEach((a) => recipientUserIds.add(a.id));
 
     // Exclude student ID from supervisor list
     recipientUserIds.delete(studentUserId);
@@ -163,8 +156,20 @@ export const getTodayAttendance = async (req: AuthRequest, res: Response): Promi
     }
 
     const attendance = await getTodayAttendanceRecord(req.user.studentId);
+    const placement = await getStudentPlacement(req.user.studentId);
 
-    res.json({ success: true, data: attendance });
+    res.json({
+      success: true,
+      data: attendance,
+      placement: placement
+        ? {
+            id: placement.id,
+            companyName: placement.company.name,
+            companyAddress: placement.company.address,
+            division: placement.division,
+          }
+        : null,
+    });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'Gagal mengambil status kehadiran hari ini.', error: error.message });
   }

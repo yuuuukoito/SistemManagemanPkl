@@ -29,6 +29,7 @@ export default function SiswaAbsensiPage() {
   const [currentTime, setCurrentTime] = useState<string>('');
   const [currentDate, setCurrentDate] = useState<string>('');
   const [todayAttendance, setTodayAttendance] = useState<any>(null);
+  const [placementInfo, setPlacementInfo] = useState<any>(null);
   const [attendanceList, setAttendanceList] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>({ hadir: 0, terlambat: 0, izin: 0, sakit: 0, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -72,11 +73,14 @@ export default function SiswaAbsensiPage() {
 
       if (resToday.success) {
         setTodayAttendance(resToday.data || null);
+        if ((resToday as any).placement) {
+          setPlacementInfo((resToday as any).placement);
+        }
       }
       if (resList.success && Array.isArray(resList.data)) {
         setAttendanceList(resList.data);
-        if (resList.summary) {
-          setSummary(resList.summary);
+        if ((resList as any).summary) {
+          setSummary((resList as any).summary);
         }
       }
     } catch (err) {
@@ -112,14 +116,36 @@ export default function SiswaAbsensiPage() {
     setSubmitting(true);
     setMessage(null);
 
+    let lat = -7.782914;
+    let lng = 110.375210;
+    const companyLabel = placementInfo?.companyName || todayAttendance?.placement?.company?.name || 'Mitra DUDI';
+    let note = `Presensi Masuk (${companyLabel})`;
+
+    if (typeof window !== 'undefined' && 'geolocation' in navigator) {
+      try {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 6000,
+            maximumAge: 30000,
+          });
+        });
+        lat = pos.coords.latitude;
+        lng = pos.coords.longitude;
+        note = `Presensi Masuk GPS Valid (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      } catch (geoErr) {
+        // Fallback to default placement coordinates safely
+      }
+    }
+
     const res = await api.post('/attendance/check-in', {
-      latitude: -7.782914,
-      longitude: 110.375210,
-      notes: 'Presensi Masuk Geofence Valid (18m)',
+      latitude: lat,
+      longitude: lng,
+      notes: note,
     });
 
     if (res.success) {
-      setMessage({ type: 'success', text: 'Presensi masuk berhasil tercatat! Titik GPS Telkom Valid (18m).' });
+      setMessage({ type: 'success', text: `Presensi masuk berhasil tercatat! Lokasi ${companyLabel} valid.` });
       loadAttendanceData();
     } else {
       setMessage({ type: 'error', text: res.message || 'Gagal melakukan presensi masuk.' });
@@ -144,7 +170,7 @@ export default function SiswaAbsensiPage() {
   const handleLeaveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!leaveReason.trim()) {
-      alert('Alasan ketidakhadiran wajib diisi.');
+      setMessage({ type: 'error', text: 'Alasan ketidakhadiran wajib diisi.' });
       return;
     }
 
@@ -363,8 +389,12 @@ export default function SiswaAbsensiPage() {
 
               {/* Location Information */}
               <div className="mt-4">
-                <h3 className="text-sm font-black text-slate-900">Gedung IT Telkom Malang</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Jl. Danau Ranau No. 1, Sawojajar, Malang</p>
+                <h3 className="text-sm font-black text-slate-900">
+                  {placementInfo?.companyName || todayAttendance?.placement?.company?.name || 'Area Kantor Mitra DUDI'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {placementInfo?.companyAddress || todayAttendance?.placement?.company?.address || 'Lokasi kantor fisik mitra industri'}
+                </p>
 
                 <div className="flex items-center gap-2 mt-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
@@ -543,7 +573,7 @@ export default function SiswaAbsensiPage() {
 
                       <div className="text-[11px] text-slate-400 flex items-center gap-1 pt-1 border-t border-slate-200/60">
                         <MapPin className="w-3 h-3 text-teal-600 shrink-0" />
-                        <span className="truncate">{item.notes || 'Area Kantor PT Telkom Malang'}</span>
+                        <span className="truncate">{item.notes || placementInfo?.companyName || 'Area Kantor Mitra Industri'}</span>
                       </div>
                     </div>
                   ))

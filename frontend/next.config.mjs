@@ -1,8 +1,27 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
+import os from 'os';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function getLocalNetworkOrigins() {
+  const ips = [];
+  try {
+    const interfaces = os.networkInterfaces();
+    for (const name of Object.keys(interfaces)) {
+      for (const iface of interfaces[name] || []) {
+        if (iface.family === 'IPv4' && !iface.internal) {
+          ips.push(iface.address);
+          ips.push(`${iface.address}:3000`);
+        }
+      }
+    }
+  } catch {
+    // Ignore errors reading network interfaces
+  }
+  return ips;
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -10,12 +29,14 @@ const nextConfig = {
   outputFileTracingRoot: __dirname,
   allowedDevOrigins: [
     '*.trycloudflare.com',
+    '**.trycloudflare.com',
+    'localhost',
     'localhost:3000',
+    '127.0.0.1',
     '127.0.0.1:3000',
-    '192.168.110.48:3000',
-    '192.168.110.39:3000',
-    '192.168.*.*:3000',
+    '*.local',
     '*.local:3000',
+    ...getLocalNetworkOrigins(),
   ],
   images: {
     remotePatterns: [

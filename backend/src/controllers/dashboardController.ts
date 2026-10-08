@@ -142,10 +142,17 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
           })
         : [];
 
+      const studentProfile = placement?.student || await prisma.student.findUnique({
+        where: { id: studentId },
+        include: { user: true },
+      });
+      const totalJournalsCount = await prisma.dailyJournal.count({ where: { studentId } });
+
       res.json({
         success: true,
         data: {
           role,
+          student: studentProfile,
           placement,
           todayAttendance,
           attendanceStats: {
@@ -153,6 +160,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
             hadir: totalHadir,
             izinSakit: totalIzinSakit,
           },
+          totalJournalsCount,
           recentJournals: journals,
           assessments,
         },

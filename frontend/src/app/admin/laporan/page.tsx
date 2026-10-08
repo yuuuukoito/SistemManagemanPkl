@@ -23,9 +23,10 @@ export default function AdminLaporanPage() {
   const [recapData, setRecapData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [filterMajor, setFilterMajor] = useState('');
+  const [filterPredicate, setFilterPredicate] = useState('');
+  const [sortOrder, setSortOrder] = useState<'alpha-asc' | 'alpha-desc' | 'score-desc' | 'score-asc'>('alpha-asc');
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const ITEMS_PER_PAGE = 32;
 
   const loadRecap = async () => {
@@ -45,27 +46,104 @@ export default function AdminLaporanPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, sortOrder]);
+  }, [search, filterMajor, filterPredicate, sortOrder]);
 
+  // Dynamic distinct majors from recap data
+  const availableMajors = Array.from(
+    new Set(recapData.map((r) => r.major).filter(Boolean))
+  ).sort();
+
+  // Metrics computation from real data
+  const totalStudents = recapData.length;
+  const scoredList = recapData.filter(
+    (r) =>
+      (r.scores?.finalScore && r.scores.finalScore > 0) ||
+      (r.finalScore && r.finalScore !== '-' && parseFloat(r.finalScore) > 0)
+  );
+
+  const avgScoreNum =
+    scoredList.length > 0
+      ? scoredList.reduce((acc, curr) => {
+          const sc = curr.scores?.finalScore ?? (parseFloat(curr.finalScore) || 0);
+          return acc + sc;
+        }, 0) / scoredList.length
+      : 0;
+
+  const avgScoreFormatted = avgScoreNum > 0 ? avgScoreNum.toFixed(1) : '0';
+  const avgPredicate =
+    avgScoreNum >= 90
+      ? 'A'
+      : avgScoreNum >= 80
+      ? 'B'
+      : avgScoreNum >= 70
+      ? 'C'
+      : avgScoreNum > 0
+      ? 'D'
+      : '-';
+
+  const avgPredicateLabel =
+    avgScoreNum >= 90
+      ? 'SANGAT BAIK'
+      : avgScoreNum >= 80
+      ? 'BAIK'
+      : avgScoreNum >= 70
+      ? 'CUKUP'
+      : avgScoreNum > 0
+      ? 'PERLU EVALUASI'
+      : 'BELUM DINILAI';
+
+  const dudiSubmittedCount = recapData.filter(
+    (r) =>
+      r.hasCompanyScore ||
+      (r.scores?.companyScore && r.scores.companyScore > 0) ||
+      (r.dudiScore && r.dudiScore !== '-' && parseFloat(r.dudiScore) > 0)
+  ).length;
+
+  const totalPossibleDays = recapData.reduce((acc, curr) => acc + (curr.attendance?.total || 0), 0);
+  const totalPresentDays = recapData.reduce(
+    (acc, curr) => acc + ((curr.attendance?.hadir || 0) + (curr.attendance?.terlambat || 0)),
+    0
+  );
+  const avgAttendancePct =
+    totalPossibleDays > 0 ? Math.round((totalPresentDays / totalPossibleDays) * 100) : 0;
+  const avgPresentDays =
+    recapData.length > 0 ? Math.round(totalPresentDays / recapData.length) : 0;
+  const avgTotalDays =
+    recapData.length > 0 ? Math.round(totalPossibleDays / recapData.length) : 0;
+
+  // Filtered dataset
   const filteredData = recapData.filter((r) => {
     const term = search.toLowerCase();
-    return (
+    const matchSearch =
       (r.studentName && r.studentName.toLowerCase().includes(term)) ||
       (r.nis && r.nis.toLowerCase().includes(term)) ||
-      (r.companyName && r.companyName.toLowerCase().includes(term))
-    );
+      (r.companyName && r.companyName.toLowerCase().includes(term));
+
+    const matchMajor = !filterMajor || r.major === filterMajor;
+
+    const rPredicate = r.predicateBadge || r.predicate || (r.scores?.predicate ?? '-');
+    const matchPredicate =
+      !filterPredicate ||
+      (filterPredicate === 'NONE' ? rPredicate === '-' : rPredicate === filterPredicate);
+
+    return matchSearch && matchMajor && matchPredicate;
   });
 
-  // Sort alphabetically A-Z or Z-A
+  // Sorting
   const sortedData = [...filteredData].sort((a, b) => {
     const nameA = (a.studentName || '').trim().toLowerCase();
     const nameB = (b.studentName || '').trim().toLowerCase();
-    return sortOrder === 'asc'
-      ? nameA.localeCompare(nameB, 'id', { sensitivity: 'base' })
-      : nameB.localeCompare(nameA, 'id', { sensitivity: 'base' });
+    const scoreA = a.scores?.finalScore ?? (parseFloat(a.finalScore) || 0);
+    const scoreB = b.scores?.finalScore ?? (parseFloat(b.finalScore) || 0);
+
+    if (sortOrder === 'alpha-asc') return nameA.localeCompare(nameB, 'id', { sensitivity: 'base' });
+    if (sortOrder === 'alpha-desc') return nameB.localeCompare(nameA, 'id', { sensitivity: 'base' });
+    if (sortOrder === 'score-desc') return scoreB - scoreA;
+    if (sortOrder === 'score-asc') return scoreA - scoreB;
+    return 0;
   });
 
-  // 32 items per page pagination
+  // Pagination
   const totalPages = Math.ceil(sortedData.length / ITEMS_PER_PAGE) || 1;
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
   const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
@@ -78,10 +156,63 @@ export default function AdminLaporanPage() {
     window.open(`${apiUrl}/reports/pdf/${placementId}${token ? `?token=${token}` : ''}`, '_blank');
   };
 
+  const handleExportCsv = () => {
+    if (recapData.length === 0) {
+      alert('Tidak ada data rekapitulasi untuk diekspor.');
+      return;
+    }
+
+    const headers = [
+      'No',
+      'NIS',
+      'Nama Siswa',
+      'Kelas',
+      'Jurusan',
+      'Mitra Perusahaan (DUDI)',
+      'Divisi',
+      'Kehadiran (%)',
+      'Hari Hadir',
+      'Jurnal Disetujui',
+      'Nilai Sekolah (40%)',
+      'Nilai DUDI (60%)',
+      'Nilai Akhir',
+      'Predikat',
+    ];
+
+    const rows = sortedData.map((r, i) => [
+      i + 1,
+      `"${r.nis || ''}"`,
+      `"${(r.studentName || '').replace(/"/g, '""')}"`,
+      `"${r.className || ''}"`,
+      `"${r.major || ''}"`,
+      `"${(r.companyName || '').replace(/"/g, '""')}"`,
+      `"${(r.division || '').replace(/"/g, '""')}"`,
+      `"${r.attendanceRate || '0%'}"`,
+      `"${r.attendanceDays || '0'}"`,
+      `"${r.journalCount || '0'}"`,
+      `"${r.schoolScore || '-'}"`,
+      `"${r.dudiScore || '-'}"`,
+      `"${r.finalScore || '-'}"`,
+      `"${r.predicateBadge || r.predicate || '-'}"`,
+    ]);
+
+    const csvContent =
+      'data:text/csv;charset=utf-8,\uFEFF' +
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Rekap_Nilai_PKL_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Title & Action Buttons matching Page 43 */}
+        {/* Title & Action Buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -93,7 +224,7 @@ export default function AdminLaporanPage() {
           </div>
           <div className="flex items-center gap-2.5 no-print">
             <button
-              onClick={() => alert('File Excel/CSV rekapitulasi nilai siap diunduh.')}
+              onClick={handleExportCsv}
               className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Ekspor Excel / CSV
@@ -107,7 +238,7 @@ export default function AdminLaporanPage() {
           </div>
         </div>
 
-        {/* 4 Summary Badges matching Page 43 */}
+        {/* 4 Summary Badges */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
@@ -115,13 +246,13 @@ export default function AdminLaporanPage() {
                 RATA-RATA NILAI AKHIR
               </span>
               <span className="text-[9px] font-bold text-emerald-700 bg-[#E6F4EA] px-2 py-0.5 rounded-full">
-                SANGAT BAIK
+                {avgPredicateLabel}
               </span>
             </div>
             <div className="text-2xl font-black text-[#00695C] mt-2">
-              {recapData.length > 0 ? 'A' : '-'}{' '}
+              {avgPredicate}{' '}
               <span className="text-base text-slate-500 font-mono font-bold">
-                {recapData.length > 0 ? '• 92.4 / 100' : '• 0 / 100'}
+                • {avgScoreFormatted} / 100
               </span>
             </div>
           </div>
@@ -132,11 +263,11 @@ export default function AdminLaporanPage() {
                 NILAI DUDI (60%) MASUK
               </span>
               <span className="text-[9px] font-bold text-emerald-700 bg-[#E6F4EA] px-2 py-0.5 rounded-full">
-                {recapData.length > 0 ? '100% FINAL' : 'BELUM ADA'}
+                {totalStudents > 0 && dudiSubmittedCount === totalStudents ? '100% FINAL' : `${dudiSubmittedCount}/${totalStudents} MASUK`}
               </span>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-2">
-              {recapData.length} / {recapData.length} <span className="text-xs text-slate-400 font-semibold">Siswa</span>
+              {dudiSubmittedCount} / {totalStudents} <span className="text-xs text-slate-400 font-semibold">Siswa</span>
             </div>
           </div>
 
@@ -148,9 +279,9 @@ export default function AdminLaporanPage() {
               <Clock className="w-4 h-4 text-teal-600" />
             </div>
             <div className="text-2xl font-black text-slate-900 mt-2">
-              {recapData.length > 0 ? '98.2%' : '0%'}{' '}
+              {avgAttendancePct}%{' '}
               <span className="text-xs text-slate-400 font-semibold">
-                {recapData.length > 0 ? '(71/72 Hari)' : '(0 Hari)'}
+                ({avgPresentDays}/{avgTotalDays || 0} Hari)
               </span>
             </div>
           </div>
@@ -161,18 +292,18 @@ export default function AdminLaporanPage() {
                 SERTIFIKAT DIGITAL PKL
               </span>
               <span className="text-[9px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">
-                {recapData.length > 0 ? 'SIAP CETAK' : 'BELUM ADA'}
+                {scoredList.length > 0 ? 'SIAP CETAK' : 'BELUM ADA'}
               </span>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-2">
-              {recapData.length} <span className="text-xs text-slate-400 font-semibold">Sertifikat</span>
+              {scoredList.length} <span className="text-xs text-slate-400 font-semibold">Sertifikat</span>
             </div>
           </div>
         </div>
 
-        {/* Search & Filter Bar matching Page 43 */}
+        {/* Search & Filter Bar */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between no-print">
-          <div className="relative w-full sm:w-96">
+          <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -183,53 +314,54 @@ export default function AdminLaporanPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <select
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+              onChange={(e) => setSortOrder(e.target.value as any)}
+              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
             >
-              <option value="asc">Urutkan: A - Z</option>
-              <option value="desc">Urutkan: Z - A</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <select className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer">
-              <option>Semua Jurusan</option>
-              <option>Teknik Komputer & Jaringan</option>
-              <option>Rekayasa Perangkat Lunak</option>
+              <option value="alpha-asc">Urutkan: Nama A - Z</option>
+              <option value="alpha-desc">Urutkan: Nama Z - A</option>
+              <option value="score-desc">Nilai Tertinggi (Rank)</option>
+              <option value="score-asc">Nilai Terendah</option>
             </select>
 
-            <select className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer">
-              <option>Semua Predikat (A/B)</option>
-              <option>Predikat A (Sangat Baik)</option>
-              <option>Predikat B (Baik)</option>
+            <select
+              value={filterMajor}
+              onChange={(e) => setFilterMajor(e.target.value)}
+              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+            >
+              <option value="">Semua Jurusan</option>
+              {availableMajors.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
             </select>
 
-            <select className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer">
-              <option>Nilai Tertinggi (Rank)</option>
-              <option>Nilai Terendah</option>
+            <select
+              value={filterPredicate}
+              onChange={(e) => setFilterPredicate(e.target.value)}
+              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+            >
+              <option value="">Semua Predikat</option>
+              <option value="A">Predikat A (Sangat Baik)</option>
+              <option value="B">Predikat B (Baik)</option>
+              <option value="C">Predikat C (Cukup)</option>
+              <option value="NONE">Belum Dinilai</option>
             </select>
 
             <span className="text-xs font-bold text-slate-500 pl-2">
-              Total: <b className="text-[#00695C]">{recapData.length} Siswa</b>
+              Total: <b className="text-[#00695C]">{filteredData.length} Siswa</b>
             </span>
           </div>
         </div>
 
-        {/* Table matching Page 43 */}
+        {/* Table */}
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-4 w-10 text-center">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 cursor-pointer accent-[#00695C]"
-                    />
-                  </th>
+                  <th className="px-4 py-4 w-10 text-center">No</th>
                   <th className="px-5 py-4">NAMA & NIS SISWA</th>
                   <th className="px-5 py-4">PERUSAHAAN (DUDI)</th>
                   <th className="px-5 py-4">KEHADIRAN</th>
@@ -251,21 +383,19 @@ export default function AdminLaporanPage() {
                 ) : paginatedData.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-6 py-10 text-center text-slate-400">
-                      Tidak ada data rekapitulasi.
+                      Tidak ada data rekapitulasi yang sesuai filter.
                     </td>
                   </tr>
                 ) : (
                   paginatedData.map((r, idx) => {
                     const avatarBg = idx % 3 === 0 ? 'bg-teal-800' : idx % 3 === 1 ? 'bg-sky-700' : 'bg-amber-700';
-                    const initials = r.studentName.slice(0, 2).toUpperCase();
+                    const initials = (r.studentName || 'S').slice(0, 2).toUpperCase();
+                    const predicateBadge = r.predicateBadge || r.predicate || '-';
 
                     return (
                       <tr key={r.placementId || idx} className="hover:bg-slate-50/80 transition">
-                        <td className="px-4 py-4 text-center">
-                          <input
-                            type="checkbox"
-                            className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 cursor-pointer accent-[#00695C]"
-                          />
+                        <td className="px-4 py-4 text-center text-slate-400 font-mono text-xs">
+                          {startIndex + idx + 1}
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
@@ -274,41 +404,51 @@ export default function AdminLaporanPage() {
                             </div>
                             <div>
                               <div className="font-bold text-slate-900">{r.studentName}</div>
-                              <div className="text-[11px] text-slate-400 font-mono">NIS: {r.nis}</div>
+                              <div className="text-[11px] text-slate-400 font-mono">NIS: {r.nis} • {r.className}</div>
                             </div>
                           </div>
                         </td>
                         <td className="px-5 py-4">
                           <div className="font-bold text-slate-800">{r.companyName}</div>
-                          <div className="text-[10px] text-slate-400">{r.division || 'Divisi IoT & Embedded'}</div>
+                          <div className="text-[10px] text-slate-400">{r.division || 'Divisi Lapangan'}</div>
                         </td>
                         <td className="px-5 py-4">
-                          <b className="text-slate-800 font-black block font-mono">{r.attendanceRate || '100%'}</b>
-                          <span className="text-[10px] text-slate-400">{r.attendanceDays || '72 / 72 Hari ✓'}</span>
+                          <b className="text-slate-800 font-black block font-mono">{r.attendanceRate || '0%'}</b>
+                          <span className="text-[10px] text-slate-400">{r.attendanceDays || '0 Hari'}</span>
                         </td>
                         <td className="px-5 py-4">
-                          <b className="text-slate-800 font-black block font-mono">{r.journalRate || '100%'}</b>
-                          <span className="text-[10px] text-slate-400">{r.journalCount || '72 Disetujui'}</span>
+                          <b className="text-slate-800 font-black block font-mono">{r.journalRate || '0%'}</b>
+                          <span className="text-[10px] text-slate-400">{r.journalCount || '0 Disetujui'}</span>
                         </td>
                         <td className="px-5 py-4">
-                          <b className="text-slate-800 font-mono font-bold block">{r.schoolScore || '96.0'}</b>
-                          <span className="text-[10px] text-slate-400">{r.schoolWeight || 'Bobot: 38.4'}</span>
+                          <b className="text-slate-800 font-mono font-bold block">{r.schoolScore || '-'}</b>
+                          <span className="text-[10px] text-slate-400">{r.schoolWeight || 'Bobot: 0'}</span>
                         </td>
                         <td className="px-5 py-4">
-                          <b className="text-slate-800 font-mono font-bold block">{r.dudiScore || '98.0'}</b>
-                          <span className="text-[10px] text-slate-400">{r.dudiWeight || 'Bobot: 58.8'}</span>
+                          <b className="text-slate-800 font-mono font-bold block">{r.dudiScore || '-'}</b>
+                          <span className="text-[10px] text-slate-400">{r.dudiWeight || 'Bobot: 0'}</span>
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2">
-                            <span className="w-7 h-7 rounded-full bg-[#10B981] text-white flex items-center justify-center text-xs font-black shadow-xs">
-                              {r.predicateBadge || 'A+'}
+                            <span
+                              className={`w-7 h-7 rounded-full text-white flex items-center justify-center text-xs font-black shadow-xs ${
+                                predicateBadge === 'A'
+                                  ? 'bg-emerald-600'
+                                  : predicateBadge === 'B'
+                                  ? 'bg-teal-600'
+                                  : predicateBadge === 'C'
+                                  ? 'bg-amber-600'
+                                  : 'bg-slate-400'
+                              }`}
+                            >
+                              {predicateBadge}
                             </span>
                             <div>
                               <span className="text-xs font-black text-slate-900 font-mono block">
-                                {r.finalScore || '97.2'}
+                                {r.finalScore || '-'}
                               </span>
-                              <span className="text-[9px] font-bold text-emerald-700 block uppercase">
-                                {r.predicateText || 'SANGAT MEMUASKAN'}
+                              <span className="text-[9px] font-bold text-slate-500 block uppercase">
+                                {r.predicateText || (r.finalScore && r.finalScore !== '-' ? 'DINILAI' : 'BELUM DINILAI')}
                               </span>
                             </div>
                           </div>

@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { api } from '@/lib/api';
 import {
   Clock,
   MapPin,
@@ -11,371 +13,730 @@ import {
   Copy,
   ChevronDown,
   Navigation,
-  Camera,
   ShieldCheck,
   Building2,
   Users,
+  Loader2,
+  ExternalLink,
+  Info,
+  Calendar,
+  Sliders,
+  Phone,
 } from 'lucide-react';
 
+// Dynamically import MapPicker with SSR disabled for Leaflet compatibility
+const MapPicker = dynamic(
+  () => import('@/components/MapPicker').then((m) => m.MapPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-80 bg-slate-100 rounded-2xl flex flex-col items-center justify-center gap-2 text-xs font-semibold text-slate-400 border border-slate-200">
+        <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+        <span>Memuat Peta Interaktif...</span>
+      </div>
+    ),
+  }
+);
+
+interface CompanyItem {
+  id: number;
+  name: string;
+  address: string;
+  sector: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  lateTolerance?: string;
+  placements?: any[];
+  supervisors?: any[];
+}
+
+const ALL_DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
 export default function AdminPengaturanPage() {
-  const [selectedCompany, setSelectedCompany] = useState('PT Telekomunikasi Indonesia Tbk (Telkom IoT)');
+  const [companies, setCompanies] = useState<CompanyItem[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number | null>(null);
+  const [loadingCompanies, setLoadingCompanies] = useState(true);
+  const [loadingSettings, setLoadingSettings] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Form states
   const [checkInTime, setCheckInTime] = useState('08:00');
-  const [checkOutTime, setCheckOutTime] = useState('17:00');
-  const [toleranceMinutes, setToleranceMinutes] = useState('15');
-  const [latitude, setLatitude] = useState('-7.782914');
-  const [longitude, setLongitude] = useState('110.375210');
+  const [checkOutTime, setCheckOutTime] = useState('16:00');
+  const [lateTolerance, setLateTolerance] = useState('08:15');
+  const [latitude, setLatitude] = useState(-7.782914);
+  const [longitude, setLongitude] = useState(110.37521);
   const [radiusMeters, setRadiusMeters] = useState(50);
   const [requireSelfie, setRequireSelfie] = useState(true);
-  const [message, setMessage] = useState('');
+  const [workDays, setWorkDays] = useState<string[]>(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']);
+  const [adminPhone, setAdminPhone] = useState('');
 
-  const handleSave = (e: React.FormEvent) => {
+  // Placements / Students for selected company
+  const [connectedStudents, setConnectedStudents] = useState<any[]>([]);
+
+  // UI status
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showCopyModal, setShowCopyModal] = useState(false);
+  const [copySourceId, setCopySourceId] = useState<number | null>(null);
+
+  // 1. Fetch Companies List
+  useEffect(() => {
+    async function loadCompanies() {
+      setLoadingCompanies(true);
+      try {
+        const res = await api.get('/companies');
+        if (res.success && Array.isArray(res.data)) {
+          setCompanies(res.data);
+          if (res.data.length > 0) {
+            setSelectedCompanyId(res.data[0].id);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load companies:', err);
+      } finally {
+        setLoadingCompanies(false);
+      }
+    }
+    loadCompanies();
+  }, []);
+
+  // 2. Fetch Settings when selectedCompanyId changes
+  useEffect(() => {
+    async function loadCompanySettings() {
+      if (!selectedCompanyId) return;
+
+      setLoadingSettings(true);
+      try {
+        const res = await api.get(`/settings?companyId=${selectedCompanyId}`);
+        if (res.success && res.data) {
+          const s = res.data;
+          setCheckInTime(s.checkInTime || '08:00');
+          setCheckOutTime(s.checkOutTime || '16:00');
+          setLateTolerance(s.lateTolerance || '08:15');
+          setLatitude(s.latitude ? parseFloat(s.latitude) : -7.782914);
+          setLongitude(s.longitude ? parseFloat(s.longitude) : 110.37521);
+          setRadiusMeters(s.radiusMeters ? parseInt(s.radiusMeters) : 50);
+          setRequireSelfie(s.requireSelfie === true || s.requireSelfie === 'true');
+          if (s.admin_phone) setAdminPhone(s.admin_phone);
+
+          if (s.workDays) {
+            const daysArr = typeof s.workDays === 'string' ? s.workDays.split(',') : s.workDays;
+            setWorkDays(daysArr);
+          } else {
+            setWorkDays(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']);
+          }
+
+          // Students placed in this company
+          if (s.company?.placements) {
+            setConnectedStudents(s.company.placements);
+          } else {
+            setConnectedStudents([]);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+      } finally {
+        setLoadingSettings(false);
+      }
+    }
+
+    loadCompanySettings();
+  }, [selectedCompanyId]);
+
+  const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
+
+  // Toggle Day
+  const handleToggleDay = (day: string) => {
+    if (workDays.includes(day)) {
+      setWorkDays(workDays.filter((d) => d !== day));
+    } else {
+      setWorkDays([...workDays, day]);
+    }
+  };
+
+  // Save Settings
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setMessage('Jadwal presensi dan konfigurasi geofence PT Telkom berhasil disimpan!');
-    setTimeout(() => setMessage(''), 3000);
+    if (!selectedCompanyId) return;
+
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await api.post('/settings', {
+        companyId: selectedCompanyId,
+        checkInTime,
+        checkOutTime,
+        lateTolerance,
+        latitude,
+        longitude,
+        radiusMeters,
+        requireSelfie,
+        workDays,
+        adminPhone,
+      });
+
+      if (res.success) {
+        setFeedback({
+          type: 'success',
+          text: `Jadwal & titik koordinat geofence untuk "${selectedCompany?.name}" berhasil disimpan!`,
+        });
+        // Update local company in list
+        setCompanies((prev) =>
+          prev.map((c) =>
+            c.id === selectedCompanyId
+              ? { ...c, checkInTime, checkOutTime, lateTolerance }
+              : c
+          )
+        );
+      } else {
+        setFeedback({
+          type: 'error',
+          text: res.message || 'Gagal menyimpan konfigurasi.',
+        });
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Terjadi kesalahan saat menyimpan.',
+      });
+    } finally {
+      setSaving(false);
+      setTimeout(() => {
+        setFeedback(null);
+      }, 5000);
+    }
+  };
+
+  // Copy Settings from another company
+  const handleCopySettings = async () => {
+    if (!selectedCompanyId || !copySourceId) return;
+
+    setSaving(true);
+    setShowCopyModal(false);
+    try {
+      const res = await api.post('/settings', {
+        companyId: selectedCompanyId,
+        copyFromCompanyId: copySourceId,
+      });
+
+      if (res.success) {
+        setFeedback({
+          type: 'success',
+          text: 'Jadwal presensi berhasil disalin dari perusahaan terpilih!',
+        });
+        // Reload current company settings
+        const freshRes = await api.get(`/settings?companyId=${selectedCompanyId}`);
+        if (freshRes.success && freshRes.data) {
+          const s = freshRes.data;
+          setCheckInTime(s.checkInTime || '08:00');
+          setCheckOutTime(s.checkOutTime || '16:00');
+          setLateTolerance(s.lateTolerance || '08:15');
+          setLatitude(s.latitude ? parseFloat(s.latitude) : -7.782914);
+          setLongitude(s.longitude ? parseFloat(s.longitude) : 110.37521);
+          setRadiusMeters(s.radiusMeters ? parseInt(s.radiusMeters) : 50);
+          setRequireSelfie(s.requireSelfie === true || s.requireSelfie === 'true');
+        }
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Gagal menyalin pengaturan.',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
-      <div className="space-y-6">
-        {/* Header Bar matching Page 41 */}
+      <div className="space-y-6 max-w-7xl mx-auto">
+        {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Jadwal Presensi per Mitra DUDI
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <Clock className="w-6 h-6 text-[#00695C]" />
+              Jadwal Presensi per Mitra DUDI & Titik Geofence
             </h1>
             <p className="text-xs text-slate-500 mt-1">
-              Setiap perusahaan memiliki jam kerja, shift industri, dan titik koordinat radius geofence yang berbeda-beda.
+              Atur jam kerja, shift industri, serta titik koordinat radius presensi (titik kumpul) langsung pada peta interaktif.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => alert('Jadwal berhasil disalin dari template.')}
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              onClick={() => setShowCopyModal(true)}
+              disabled={companies.length <= 1}
+              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Copy className="w-3.5 h-3.5 text-slate-500" /> Salin dari DUDI Lain
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
+              disabled={saving || !selectedCompanyId}
+              className="px-5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95 disabled:opacity-60"
             >
-              <CheckCircle2 className="w-4 h-4" /> Simpan Jadwal DUDI Ini
+              {saving ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
+              <span>Simpan Jadwal & Titik Map</span>
             </button>
           </div>
         </div>
 
-        {message && (
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-2xl font-bold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            {message}
+        {/* Feedback Alert */}
+        {feedback && (
+          <div
+            className={`p-4 rounded-2xl text-xs font-bold flex items-center gap-2.5 border shadow-xs animate-in fade-in duration-200 ${
+              feedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
           </div>
         )}
 
-        {/* Selected Company Bar matching Page 41 */}
-        <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5" />
+        {/* Selected Company Bar with Dropdown */}
+        <div className="bg-white p-4.5 rounded-3xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#00695C] flex items-center justify-center shrink-0 border border-teal-100">
+              <Building2 className="w-6 h-6" />
             </div>
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                PERUSAHAAN TERPILIH:
+                PERUSAHAAN MITRA TERPILIH:
               </span>
-              <h2 className="text-sm font-black text-slate-900">
-                PT Telekomunikasi Indonesia Tbk (Telkom IoT)
+              <h2 className="text-base font-black text-slate-900 leading-tight">
+                {selectedCompany?.name || 'Pilih Perusahaan Mitra'}
               </h2>
               <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                <MapPin className="w-3.5 h-3.5 text-rose-500" /> Jl. Terban No. 34, Yogyakarta
+                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                <span>{selectedCompany?.address || 'Alamat belum diatur'}</span>
+                {selectedCompany?.sector && (
+                  <span className="text-slate-400">• Bidang: {selectedCompany.sector}</span>
+                )}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button className="px-3.5 py-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-2 cursor-pointer">
-              <span>● Ganti Mitra: PT Telkom (4 Siswa)</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+            <div className="relative">
+              <select
+                value={selectedCompanyId || ''}
+                onChange={(e) => setSelectedCompanyId(Number(e.target.value))}
+                disabled={loadingCompanies}
+                className="appearance-none px-4 py-2.5 pr-9 bg-slate-50 border border-slate-300 hover:border-slate-400 focus:border-teal-600 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-hidden transition shadow-xs"
+              >
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    ● {c.name} ({c.placements?.length || 0} Siswa)
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
         </div>
 
-        {/* Two Columns Grid matching Page 41 */}
+        {/* Main Two Columns Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {/* Left Column: Shift Kerja & Koordinat Geofence */}
+          {/* Left Column: Shift Kerja & Pengaturan Jam */}
           <div className="space-y-6">
-            {/* Box 1: Shift Kerja Khusus */}
+            {/* Box 1: Shift Kerja */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Shift Kerja Khusus: PT Telekomunikasi Indonesia Tbk
+                  <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                    Konfigurasi Jam Presensi Mitra
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Berlaku untuk 4 siswa magang divisi IoT, Optical & Network Infrastructure.
+                    Berlaku untuk seluruh siswa yang ditempatkan pada {selectedCompany?.name}.
                   </p>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200 uppercase">
-                  ● SHIFT KHUSUS TELKOM
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200 uppercase">
+                  ● {selectedCompany?.name?.split(' ')[0] || 'DUDI'} AKTIF
                 </span>
               </div>
 
+              {/* Jam Masuk & Pulang */}
               <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
                     Jam Masuk (Clock-In)
                   </label>
                   <input
                     type="time"
                     value={checkInTime}
                     onChange={(e) => setCheckInTime(e.target.value)}
-                    className="w-full text-base font-black font-mono bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900"
+                    className="w-full text-base font-black font-mono bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-slate-900 focus:outline-hidden focus:border-teal-600 transition"
                   />
-                  <span className="text-[10px] text-slate-400 block mt-1">Buka absen: 06:30 - 08:15 WIB</span>
+                  <span className="text-[10px] text-slate-400 block mt-1">
+                    Waktu normal masuk kantor/lapangan
+                  </span>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
                     Jam Pulang (Clock-Out)
                   </label>
                   <input
                     type="time"
                     value={checkOutTime}
                     onChange={(e) => setCheckOutTime(e.target.value)}
-                    className="w-full text-base font-black font-mono bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-900"
+                    className="w-full text-base font-black font-mono bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-slate-900 focus:outline-hidden focus:border-teal-600 transition"
                   />
-                  <span className="text-[10px] text-slate-400 block mt-1">Mulai absen: 16:45 WIB</span>
+                  <span className="text-[10px] text-slate-400 block mt-1">
+                    Bisa absen pulang setelah jam ini
+                  </span>
                 </div>
               </div>
 
-              <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-center justify-between">
+              {/* Toleransi Keterlambatan */}
+              <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold text-amber-900 block">Toleransi Keterlambatan</span>
-                  <span className="text-[10px] text-amber-700">Lewat 08:15 WIB tercatat Terlambat</span>
+                  <span className="text-xs font-bold text-amber-900 block">Batas Toleransi Keterlambatan</span>
+                  <span className="text-[10px] text-amber-700">
+                    Lewat jam ini, status presensi siswa otomatis tercatat sebagai <b>TERLAMBAT</b>.
+                  </span>
                 </div>
-                <span className="text-xs font-black font-mono text-amber-950 px-2.5 py-1 bg-white rounded-xl border border-amber-200">
-                  15 Menit
-                </span>
+                <input
+                  type="time"
+                  value={lateTolerance}
+                  onChange={(e) => setLateTolerance(e.target.value)}
+                  className="w-28 text-sm font-black font-mono text-amber-950 px-2.5 py-1 bg-white rounded-xl border border-amber-300 focus:outline-hidden text-center"
+                />
               </div>
 
               {/* Hari Kerja Aktif */}
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
-                  Hari Kerja Aktif di PT Telkom (5 Hari Kerja):
+                  Hari Kerja Aktif ({workDays.length} Hari Kerja):
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#E6F4EA] text-[#00695C]">Senin ✓</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#E6F4EA] text-[#00695C]">Selasa ✓</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#E6F4EA] text-[#00695C]">Rabu ✓</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#E6F4EA] text-[#00695C]">Kamis ✓</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#E6F4EA] text-[#00695C]">Jumat ✓</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400">Sabtu (Off)</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400">Minggu (Off)</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {ALL_DAYS.map((day) => {
+                    const isActive = workDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => handleToggleDay(day)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
+                          isActive
+                            ? 'bg-[#E6F4EA] text-[#00695C] border border-emerald-300 shadow-xs'
+                            : 'bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        {day} {isActive ? '✓' : '(Off)'}
+                      </button>
+                    );
+                  })}
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-2">Istirahat: 12:00 - 13:00 WIB</span>
+              </div>
+
+              {/* Keamanan & Validasi Selfie */}
+              <div className="pt-2 border-t border-slate-100">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={requireSelfie}
+                    onChange={(e) => setRequireSelfie(e.target.checked)}
+                    className="w-4 h-4 text-teal-700 rounded border-slate-300 focus:ring-teal-600 accent-[#00695C] cursor-pointer"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block">
+                      Wajib Foto Selfie Kamera Depan & Validasi Lokasi
+                    </span>
+                    <span className="text-[11px] text-slate-500 block">
+                      Mencegah titip absen dan memastikan siswa benar-benar berada di lokasi fisik mitra.
+                    </span>
+                  </div>
+                </label>
               </div>
             </div>
 
-            {/* Box 2: Koordinat Fisik & Radius Geofence */}
-            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+            {/* Box 2: Siswa Terikat Jadwal DUDI */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-[#00695C]" />
+                    Siswa Terikat Jadwal Presensi ({connectedStudents.length} Siswa)
+                  </h3>
+                  <p className="text-[10px] text-slate-500">
+                    Siswa aktif yang ditempatkan pada {selectedCompany?.name}.
+                  </p>
+                </div>
+              </div>
+
+              {connectedStudents.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 bg-slate-50/60 rounded-2xl border border-dashed border-slate-200">
+                  <Users className="w-8 h-8 text-slate-300 mx-auto mb-1.5" />
+                  <p className="text-xs font-bold text-slate-700">Belum ada siswa terhubung jadwal ini.</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Lakukan penempatan siswa di menu &ldquo;Penempatan PKL&rdquo; untuk menghubungkan presensi.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                  {connectedStudents.map((placement: any) => (
+                    <div
+                      key={placement.id}
+                      className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-full bg-teal-100 text-teal-800 flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                          {placement.student?.user?.name?.[0] || 'S'}
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-900 leading-tight">
+                            {placement.student?.user?.name}
+                          </p>
+                          <p className="text-[10px] text-slate-400">
+                            NIS: {placement.student?.nis || '-'} • Kelas: {placement.student?.className || '-'}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {placement.division || 'Magang Aktif'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Box 3: Kontak Bantuan Kendala Masuk (WhatsApp Helpdesk) */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Phone className="w-4 h-4 text-[#00695C]" />
+                    Pusat Bantuan & Kendala Masuk (WhatsApp)
+                  </h3>
+                  <p className="text-[10px] text-slate-500">
+                    Nomor WhatsApp ini otomatis terhubung ke tombol bantuan di halaman Login jika siswa/guru mengalami kendala masuk.
+                  </p>
+                </div>
+              </div>
+
               <div>
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  Koordinat Fisik & Radius Geofence Kantor Telkom Terban
-                </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Siswa wajib berada dalam radius ini saat menekan tombol presensi di HP.
-                </p>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nomor WhatsApp Administrator
+                </label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="tel"
+                    value={adminPhone}
+                    onChange={(e) => setAdminPhone(e.target.value)}
+                    placeholder="081234567890"
+                    className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-mono"
+                  />
+                </div>
+                <div className="mt-2 p-2.5 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500">Pratinjau link Login:</span>
+                  <a
+                    href={`https://wa.me/${(adminPhone || '081234567890').replace(/^0/, '62').replace(/\D/g, '')}?text=${encodeURIComponent('Halo Admin, saya mengalami kendala masuk ke sistem PKL.')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#00695C] hover:underline flex items-center gap-1 font-mono"
+                  >
+                    wa.me/{(adminPhone || '081234567890').replace(/^0/, '62').replace(/\D/g, '')} <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: PETA INTERAKTIF & Titik Geofence (Point 3) */}
+          <div className="space-y-6">
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-rose-500" />
+                    Peta Titik Kumpul & Radius Geofence
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Klik atau geser pin di peta untuk menetapkan titik lokasi presensi siswa.
+                  </p>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* Leaflet Map Picker Component */}
+              <MapPicker
+                latitude={latitude}
+                longitude={longitude}
+                radiusMeters={radiusMeters}
+                locationName={selectedCompany?.name || 'Titik Presensi'}
+                onChangeLocation={(newLat, newLng) => {
+                  setLatitude(newLat);
+                  setLongitude(newLng);
+                }}
+              />
+
+              {/* Koordinat Numerical Input */}
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                    Latitude Kantor Telkom:
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Latitude Koordinat:
                   </label>
                   <input
-                    type="text"
+                    type="number"
+                    step="any"
                     value={latitude}
-                    onChange={(e) => setLatitude(e.target.value)}
-                    className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900"
+                    onChange={(e) => setLatitude(parseFloat(e.target.value) || 0)}
+                    className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-hidden focus:border-teal-600 transition"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                    Longitude Kantor Telkom:
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                    Longitude Koordinat:
                   </label>
                   <input
-                    type="text"
+                    type="number"
+                    step="any"
                     value={longitude}
-                    onChange={(e) => setLongitude(e.target.value)}
-                    className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900"
+                    onChange={(e) => setLongitude(parseFloat(e.target.value) || 0)}
+                    className="w-full text-xs font-mono font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-hidden focus:border-teal-600 transition"
                   />
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => alert('Titik GPS otomatis terdeteksi via Maps Telkom Terban.')}
-                className="w-full py-2 bg-teal-50 hover:bg-teal-100/70 border border-teal-200 text-[#00695C] rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Navigation className="w-3.5 h-3.5" /> Deteksi Titik Otomatis (Maps) 📍
-              </button>
 
               {/* Pilihan Radius Geofence */}
               <div>
                 <label className="text-[11px] font-bold text-slate-700 block mb-2">
-                  Pilihan Radius Geofence Khusus PT Telkom:
+                  Radius Geofence Presensi:
                 </label>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setRadiusMeters(50)}
-                    className={`p-2.5 rounded-2xl border text-center font-bold transition cursor-pointer ${
-                      radiusMeters === 50
-                        ? 'bg-teal-50 border-[#00897B] text-[#00695C] ring-2 ring-teal-600/20'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    ● 50 Meter
-                    <span className="text-[9px] text-slate-400 block font-normal">(Gedung & Lobi)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setRadiusMeters(100)}
-                    className={`p-2.5 rounded-2xl border text-center font-bold transition cursor-pointer ${
-                      radiusMeters === 100
-                        ? 'bg-teal-50 border-[#00897B] text-[#00695C] ring-2 ring-teal-600/20'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    100 Meter
-                    <span className="text-[9px] text-slate-400 block font-normal">(Termasuk Parkir)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setRadiusMeters(30)}
-                    className={`p-2.5 rounded-2xl border text-center font-bold transition cursor-pointer ${
-                      radiusMeters === 30
-                        ? 'bg-teal-50 border-[#00897B] text-[#00695C] ring-2 ring-teal-600/20'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    30 Meter
-                    <span className="text-[9px] text-slate-400 block font-normal">(Strict Room)</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Checkbox Security */}
-              <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="selfieCheck"
-                  checked={requireSelfie}
-                  onChange={(e) => setRequireSelfie(e.target.checked)}
-                  className="w-4 h-4 text-teal-700 rounded border-slate-300 focus:ring-teal-600 accent-[#00695C] cursor-pointer"
-                />
-                <label htmlFor="selfieCheck" className="text-xs font-semibold text-slate-700 cursor-pointer">
-                  Wajib Foto Selfie Kamera Depan & Blokir Mock GPS di Lokasi PT Telkom
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Simulasi Geofence & Siswa Terikat matching Page 41 */}
-          <div className="space-y-6">
-            {/* Simulasi Geofence Radar Box */}
-            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Simulasi Geofence PT Telkom Terban
-                  </h3>
-                  <p className="text-[10px] text-slate-400 font-mono">
-                    Koordinat: {latitude}, {longitude} • Radius {radiusMeters}m
-                  </p>
-                </div>
-              </div>
-
-              {/* Map Canvas Graphic */}
-              <div className="w-full h-56 bg-[#042F2C] rounded-2xl relative flex items-center justify-center overflow-hidden border border-teal-900">
-                <div className="absolute top-3 right-3 text-[10px] text-teal-300 font-mono">
-                  Jl. Terban No. 34
+                <div className="grid grid-cols-4 gap-2 text-xs">
+                  {[25, 50, 100, 200].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRadiusMeters(r)}
+                      className={`p-2 rounded-2xl border text-center font-bold transition cursor-pointer ${
+                        radiusMeters === r
+                          ? 'bg-teal-50 border-[#00897B] text-[#00695C] ring-2 ring-teal-600/20'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {r} Meter
+                      <span className="text-[9px] text-slate-400 block font-normal">
+                        {r <= 25 ? 'Ruangan' : r === 50 ? 'Gedung' : r === 100 ? 'Area Parkir' : 'Kawasan Luas'}
+                      </span>
+                    </button>
+                  ))}
                 </div>
 
-                {/* Radar concentric rings */}
-                <div className="w-44 h-44 rounded-full border border-teal-500/30 flex items-center justify-center">
-                  <div className="w-28 h-28 rounded-full border border-teal-400/50 bg-teal-800/20 flex items-center justify-center">
-                    <span className="text-[9px] text-teal-200 font-bold bg-teal-950/70 px-2 py-0.5 rounded-full">
-                      Zona Sah {radiusMeters}m
-                    </span>
-                  </div>
-                </div>
-
-                {/* Pin Student Position */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-3 -translate-y-8 flex items-center gap-1.5">
-                  <div className="w-6 h-6 rounded-full bg-[#10B981] border-2 border-white flex items-center justify-center text-white text-[10px] font-black shadow-md">
-                    <MapPin className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-black/70 text-[9px] font-bold text-emerald-300 backdrop-blur-xs">
-                    Radius Sah Presensi Aktif (50m ✓)
+                {/* Slider Radius */}
+                <div className="mt-3 p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center gap-3">
+                  <Sliders className="w-4 h-4 text-slate-400 shrink-0" />
+                  <input
+                    type="range"
+                    min="10"
+                    max="500"
+                    step="5"
+                    value={radiusMeters}
+                    onChange={(e) => setRadiusMeters(Number(e.target.value))}
+                    className="flex-1 accent-[#00695C] cursor-pointer"
+                  />
+                  <span className="text-xs font-mono font-black text-slate-800 w-16 text-right">
+                    {radiusMeters} m
                   </span>
                 </div>
-
-                <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 text-[10px] text-teal-300 font-bold backdrop-blur-xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  Akurasi Satelit GPS Terverifikasi: 3.2m (Toleransi Sangat Baik)
-                </div>
-              </div>
-            </div>
-
-            {/* Siswa Terikat Jadwal DUDI */}
-            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Siswa Terikat Jadwal Presensi
-                  </h3>
-                  <p className="text-[10px] text-slate-500">
-                    Siswa aktif yang ditempatkan pada mitra industri terpilih.
-                  </p>
-                </div>
-              </div>
-
-              <div className="py-8 text-center text-slate-400 bg-slate-50/60 rounded-2xl border border-dashed border-slate-200">
-                <Users className="w-7 h-7 text-slate-300 mx-auto mb-1.5" />
-                <p className="text-xs font-bold text-slate-700">Belum ada siswa terhubung jadwal ini.</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Lakukan penempatan siswa di menu &ldquo;Penempatan PKL&rdquo; untuk menghubungkan presensi.
-                </p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Strip: Status Jadwal Perusahaan Lainnya matching Page 41 */}
-        <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-2">
+        {/* Bottom Strip: Daftar Semua Mitra DUDI */}
+        <div className="bg-white p-4.5 rounded-3xl border border-slate-200 shadow-xs space-y-2.5">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
             STATUS JADWAL PERUSAHAAN MITRA LAINNYA (DUDI REKANAN):
           </span>
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span className="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl font-bold">
-              ● PT Telkom (08:00 - 17:00 • 50m) [Aktif]
-            </span>
-            <span className="px-3 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded-xl">
-              CV Kreasi Digital (08:30 - 17:30 • 35m) ⚙
-            </span>
-            <span className="px-3 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded-xl">
-              CV Solusi Info (08:00 - 16:30 • 40m)
-            </span>
-            <span className="px-3 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded-xl">
-              PT Inovasi (08:00 - 17:00 • 50m)
-            </span>
-            <span className="px-3 py-1 bg-teal-50 border border-teal-200 text-[#00695C] rounded-xl font-bold cursor-pointer">
-              +20 Mitra Lainnya &rarr;
-            </span>
+            {companies.map((c) => {
+              const isSelected = c.id === selectedCompanyId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCompanyId(c.id)}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-teal-50 border border-teal-300 text-[#00695C] ring-2 ring-teal-600/20 shadow-xs'
+                      : 'bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isSelected ? 'bg-teal-600' : 'bg-slate-300'
+                    }`}
+                  ></span>
+                  <span>{c.name}</span>
+                  <span className="text-[10px] text-slate-400 font-normal">
+                    ({c.checkInTime || '08:00'} - {c.checkOutTime || '16:00'})
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
+
+        {/* Modal Salin Jadwal */}
+        {showCopyModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 space-y-4 animate-in zoom-in-95 duration-150">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Salin Jadwal dari Mitra Lain</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pilih mitra sumber untuk menyalin jam kerja dan radius geofence ke{' '}
+                  <b>{selectedCompany?.name}</b>:
+                </p>
+              </div>
+
+              <select
+                value={copySourceId || ''}
+                onChange={(e) => setCopySourceId(Number(e.target.value))}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800"
+              >
+                <option value="">-- Pilih Perusahaan Sumber --</option>
+                {companies
+                  .filter((c) => c.id !== selectedCompanyId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.checkInTime || '08:00'} - {c.checkOutTime || '16:00'})
+                    </option>
+                  ))}
+              </select>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCopyModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopySettings}
+                  disabled={!copySourceId}
+                  className="px-4 py-2 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  Terapkan Salinan
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );

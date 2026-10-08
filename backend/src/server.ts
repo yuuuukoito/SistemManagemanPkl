@@ -62,6 +62,7 @@ app.use('/api/attendance', attendanceRoutes);
 app.use('/api/journals', journalRoutes);
 app.use('/api/monitoring', monitoringRoutes);
 app.use('/api/assessments', assessmentRoutes);
+app.use('/api/evaluations', assessmentRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notifications', notificationRoutes);

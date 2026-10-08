@@ -54,6 +54,17 @@ export const getRecapData = async (req: Request, res: Response): Promise<void> =
       else if (finalScore > 0) predicate = 'D';
       else predicate = '-';
 
+      const teacherScore = teacherAssessment?.finalScore || 0;
+      const companyScore = companyAssessment?.finalScore || 0;
+      const schoolWeight = Number((teacherScore * 0.4).toFixed(1));
+      const dudiWeight = Number((companyScore * 0.6).toFixed(1));
+      const attendanceRate = totalAttendance > 0 ? `${Math.round(((hadir + terlambat) / totalAttendance) * 100)}%` : '0%';
+      const attendanceDays = `${hadir + terlambat} / ${totalAttendance} Hari`;
+      const journalRate = totalJournals > 0 ? `${Math.round((approvedJournals / totalJournals) * 100)}%` : '0%';
+      const journalCount = `${approvedJournals} Disetujui`;
+      const predicateBadge = predicate;
+      const predicateText = predicate === 'A' ? 'SANGAT BAIK' : predicate === 'B' ? 'BAIK' : predicate === 'C' ? 'CUKUP' : predicate === 'D' ? 'KURANG' : 'BELUM DINILAI';
+
       return {
         placementId: p.id,
         nis: p.student.nis,
@@ -65,11 +76,25 @@ export const getRecapData = async (req: Request, res: Response): Promise<void> =
         teacherName: p.teacher?.user.name || '-',
         supervisorName: p.companySupervisor?.user.name || '-',
         periodName: p.period.name,
+        attendanceRate,
+        attendanceDays,
+        journalRate,
+        journalCount,
+        schoolScore: teacherScore > 0 ? teacherScore.toFixed(1) : '-',
+        schoolWeight: teacherScore > 0 ? `Bobot: ${schoolWeight}` : 'Bobot: 0',
+        dudiScore: companyScore > 0 ? companyScore.toFixed(1) : '-',
+        dudiWeight: companyScore > 0 ? `Bobot: ${dudiWeight}` : 'Bobot: 0',
+        finalScore: finalScore > 0 ? finalScore.toFixed(1) : '-',
+        predicate,
+        predicateBadge,
+        predicateText,
+        hasCompanyScore: !!companyAssessment,
+        hasTeacherScore: !!teacherAssessment,
         attendance: { total: totalAttendance, hadir, terlambat, izin, sakit, alpa },
         journals: { total: totalJournals, approved: approvedJournals },
         scores: {
-          teacherScore: teacherAssessment?.finalScore || 0,
-          companyScore: companyAssessment?.finalScore || 0,
+          teacherScore,
+          companyScore,
           finalScore,
           predicate,
         },

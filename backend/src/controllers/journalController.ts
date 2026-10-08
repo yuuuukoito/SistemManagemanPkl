@@ -236,16 +236,13 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
 
       const recipientUserIds = new Set<number>();
 
-      // 2. Teacher (assigned or all teachers)
+      // 2. Teacher pembimbing penempatan
       if (placement.teacherId) {
         const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
         if (teacher) recipientUserIds.add(teacher.userId);
-      } else {
-        const teachers = await prisma.teacher.findMany({ select: { userId: true } });
-        teachers.forEach((t) => recipientUserIds.add(t.userId));
       }
 
-      // 3. Mentor DUDI (assigned or all mentors for company)
+      // 3. Mentor DUDI pembimbing penempatan
       if (placement.companySupervisorId) {
         const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
         if (supervisor) recipientUserIds.add(supervisor.userId);
@@ -256,13 +253,6 @@ export const createJournal = async (req: AuthRequest, res: Response): Promise<vo
         });
         supervisors.forEach((s) => recipientUserIds.add(s.userId));
       }
-
-      // 4. Admin PKL & Super Admin
-      const admins = await prisma.user.findMany({
-        where: { role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] } },
-        select: { id: true },
-      });
-      admins.forEach((a) => recipientUserIds.add(a.id));
 
       if (req.user.id) recipientUserIds.delete(req.user.id);
 
@@ -399,12 +389,6 @@ export const updateJournal = async (req: AuthRequest, res: Response): Promise<vo
         });
         supervisors.forEach((s) => recipientUserIds.add(s.userId));
       }
-
-      const admins = await prisma.user.findMany({
-        where: { role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] } },
-        select: { id: true },
-      });
-      admins.forEach((a) => recipientUserIds.add(a.id));
 
       if (req.user?.id) recipientUserIds.delete(req.user.id);
 

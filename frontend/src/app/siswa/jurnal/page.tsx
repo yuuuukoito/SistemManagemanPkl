@@ -184,7 +184,7 @@ export default function SiswaJurnalPage() {
       const newFiles = Array.from(e.target.files);
       const totalAllowed = 5 - (existingAttachments.length + selectedFiles.length);
       if (totalAllowed <= 0) {
-        alert('Maksimal lampiran adalah 5 file.');
+        setMessage({ type: 'error', text: 'Maksimal lampiran adalah 5 file.' });
         return;
       }
       setSelectedFiles((prev) => [...prev, ...newFiles.slice(0, totalAllowed)]);
@@ -202,11 +202,12 @@ export default function SiswaJurnalPage() {
       const res = await api.delete(`/journals/attachments/${attachmentId}`);
       if (res.success) {
         setExistingAttachments((prev) => prev.filter((att) => att.id !== attachmentId));
+        setMessage({ type: 'success', text: 'Lampiran berhasil dihapus.' });
       } else {
-        alert(res.message || 'Gagal menghapus lampiran.');
+        setMessage({ type: 'error', text: res.message || 'Gagal menghapus lampiran.' });
       }
     } catch (err: any) {
-      alert(err.message || 'Terjadi kesalahan saat menghapus lampiran.');
+      setMessage({ type: 'error', text: err.message || 'Terjadi kesalahan saat menghapus lampiran.' });
     } finally {
       setDeletingAttachmentId(null);
     }
@@ -214,11 +215,11 @@ export default function SiswaJurnalPage() {
 
   const handleSubmit = async (isDraft = false) => {
     if (!activityTitle.trim()) {
-      alert('Judul aktivitas kegiatan wajib diisi.');
+      setMessage({ type: 'error', text: 'Judul aktivitas kegiatan wajib diisi.' });
       return;
     }
     if (!activityDesc.trim()) {
-      alert('Deskripsi pekerjaan yang dilakukan wajib diisi.');
+      setMessage({ type: 'error', text: 'Deskripsi pekerjaan yang dilakukan wajib diisi.' });
       return;
     }
 
