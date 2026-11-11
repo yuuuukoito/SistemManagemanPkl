@@ -144,7 +144,7 @@ export const updateProfile = async (req, res) => {
             updateData.name = name.trim();
         if (phone !== undefined)
             updateData.phone = phone.trim();
-        if (newPassword) {
+        if (newPassword && typeof newPassword === 'string' && newPassword.trim().length > 0) {
             if (currentUser.role === 'STUDENT' || req.user.role === 'STUDENT') {
                 res.status(403).json({ success: false, message: 'Siswa tidak diizinkan mengubah kata sandi secara mandiri. Silakan hubungi Administrator.' });
                 return;
@@ -158,7 +158,7 @@ export const updateProfile = async (req, res) => {
                 res.status(400).json({ success: false, message: 'Password lama tidak sesuai.' });
                 return;
             }
-            updateData.password = await bcrypt.hash(newPassword, 10);
+            updateData.password = await bcrypt.hash(newPassword.trim(), 10);
         }
         const updatedUser = await prisma.user.update({
             where: { id: req.user.id },
@@ -174,6 +174,37 @@ export const updateProfile = async (req, res) => {
                 isActive: true,
             },
         });
+        // Synchronize phone with associated profile tables and system setting
+        if (phone !== undefined) {
+            const cleanPhone = phone.trim();
+            // If administrator, update system-wide admin contact setting for login assistance
+            if (currentUser.role === Role.SUPER_ADMIN || currentUser.role === Role.ADMIN_PKL) {
+                await prisma.systemSetting.upsert({
+                    where: { key: 'admin_phone' },
+                    update: { value: cleanPhone },
+                    create: { key: 'admin_phone', value: cleanPhone },
+                });
+            }
+            // Synchronize to specific role profile contact field if exists
+            if (currentUser.role === Role.TEACHER) {
+                await prisma.teacher.updateMany({
+                    where: { userId: currentUser.id },
+                    data: { contact: cleanPhone },
+                });
+            }
+            else if (currentUser.role === Role.COMPANY_SUPERVISOR) {
+                await prisma.companySupervisor.updateMany({
+                    where: { userId: currentUser.id },
+                    data: { contact: cleanPhone },
+                });
+            }
+            else if (currentUser.role === Role.STUDENT) {
+                await prisma.student.updateMany({
+                    where: { userId: currentUser.id },
+                    data: { contact: cleanPhone },
+                });
+            }
+        }
         res.json({
             success: true,
             message: 'Profil berhasil diperbarui.',
@@ -186,10 +217,26 @@ export const updateProfile = async (req, res) => {
 };
 export const getAdminContact = async (_req, res) => {
     try {
+        // 1. Check if configured explicitly in SystemSetting
+        const setting = await prisma.systemSetting.findUnique({
+            where: { key: 'admin_phone' },
+        });
+        if (setting && setting.value && setting.value.trim().length > 0) {
+            res.json({
+                success: true,
+                data: {
+                    name: 'Administrator PKL',
+                    phone: setting.value.trim(),
+                },
+            });
+            return;
+        }
+        // 2. Fallback to active SUPER_ADMIN or ADMIN_PKL with non-empty phone
         const admin = await prisma.user.findFirst({
             where: {
                 role: { in: [Role.SUPER_ADMIN, Role.ADMIN_PKL] },
                 isActive: true,
+                phone: { not: '' },
             },
             orderBy: { id: 'asc' },
             select: {

@@ -214,28 +214,27 @@ export default function AdminPerusahaanPage() {
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Top Header matching Page 34 */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Mitra Industri (DUDI)
+              Mitra Industri
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Kelola profil industri mitra, alokasi kuota magang, data PIC, radius kantor, dan akun pembimbing DUDI.
-            </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <button
               onClick={() => setShowImportModal(true)}
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Import CSV
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Import CSV</span>
             </button>
             <button
               onClick={handleOpenAdd}
-              className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" /> + Tambah Mitra DUDI
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>+ Tambah Mitra</span>
             </button>
           </div>
         </div>
@@ -308,9 +307,9 @@ export default function AdminPerusahaanPage() {
             />
           </form>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
             {companies.length > 0 && (
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition">
+              <label className="flex-1 sm:flex-none flex items-center justify-center gap-2 text-xs font-bold text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition whitespace-nowrap">
                 <input
                   type="checkbox"
                   className="w-4 h-4 rounded text-[#00695C] focus:ring-[#00695C] cursor-pointer"
@@ -330,7 +329,7 @@ export default function AdminPerusahaanPage() {
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-              className="px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-none px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
             >
               <option value="asc">Urutkan: A - Z</option>
               <option value="desc">Urutkan: Z - A</option>
@@ -338,9 +337,10 @@ export default function AdminPerusahaanPage() {
 
             <Link
               href="/admin/pengaturan"
-              className="px-3.5 py-2.5 text-xs bg-teal-50 text-[#00695C] hover:bg-teal-100 border border-teal-200/80 rounded-xl font-bold flex items-center gap-1.5 transition"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 text-xs bg-teal-50 text-[#00695C] hover:bg-teal-100 border border-teal-200/80 rounded-xl font-bold flex items-center gap-1.5 transition whitespace-nowrap"
             >
-              <Compass className="w-3.5 h-3.5" /> Konfigurasi Geofence
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>Konfigurasi Geofence</span>
             </Link>
           </div>
         </div>

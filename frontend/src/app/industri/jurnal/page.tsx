@@ -80,11 +80,8 @@ export default function IndustriJurnalPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-            Jurnal Harian Siswa PKL (DUDI)
+            Logbook Siswa
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Pantau dan berikan validasi terhadap kegiatan kerja harian siswa magang di perusahaan Anda.
-          </p>
         </div>
 
         {/* Filter Bar */}

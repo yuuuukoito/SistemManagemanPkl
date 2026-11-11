@@ -6,16 +6,17 @@ import { ToastNotification, ToastType } from '@/components/common/ToastNotificat
 interface ToastItem {
   id: string;
   type: ToastType;
+  title?: string;
   message: string;
   duration?: number;
 }
 
 interface ToastContextType {
-  showToast: (type: ToastType, message: string, duration?: number) => void;
-  success: (message: string, duration?: number) => void;
-  error: (message: string, duration?: number) => void;
-  warning: (message: string, duration?: number) => void;
-  info: (message: string, duration?: number) => void;
+  showToast: (type: ToastType, message: string, duration?: number, title?: string) => void;
+  success: (message: string, duration?: number, title?: string) => void;
+  error: (message: string, duration?: number, title?: string) => void;
+  warning: (message: string, duration?: number, title?: string) => void;
+  info: (message: string, duration?: number, title?: string) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -23,29 +24,30 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeToast, setActiveToast] = useState<ToastItem | null>(null);
 
-  const showToast = useCallback((type: ToastType, message: string, duration = 2500) => {
+  const showToast = useCallback((type: ToastType, message: string, duration = 3500, title?: string) => {
     setActiveToast({
       id: Math.random().toString(),
       type,
+      title,
       message,
       duration,
     });
   }, []);
 
-  const success = useCallback((message: string, duration = 2500) => {
-    showToast('success', message, duration);
+  const success = useCallback((message: string, duration = 3500, title?: string) => {
+    showToast('success', message, duration, title);
   }, [showToast]);
 
-  const error = useCallback((message: string, duration = 2500) => {
-    showToast('error', message, duration);
+  const error = useCallback((message: string, duration = 3500, title?: string) => {
+    showToast('error', message, duration, title);
   }, [showToast]);
 
-  const warning = useCallback((message: string, duration = 2500) => {
-    showToast('warning', message, duration);
+  const warning = useCallback((message: string, duration = 3500, title?: string) => {
+    showToast('warning', message, duration, title);
   }, [showToast]);
 
-  const info = useCallback((message: string, duration = 2500) => {
-    showToast('info', message, duration);
+  const info = useCallback((message: string, duration = 3500, title?: string) => {
+    showToast('info', message, duration, title);
   }, [showToast]);
 
   return (
@@ -55,6 +57,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <ToastNotification
           key={activeToast.id}
           type={activeToast.type}
+          title={activeToast.title}
           message={activeToast.message}
           duration={activeToast.duration}
           onClose={() => setActiveToast(null)}

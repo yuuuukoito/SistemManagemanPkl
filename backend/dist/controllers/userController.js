@@ -129,6 +129,75 @@ export const resetPassword = async (req, res) => {
         res.status(500).json({ success: false, message: 'Gagal mereset password.', error: error.message });
     }
 };
+export const updateUser = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name, email, phone, role, isActive } = req.body;
+        const user = await prisma.user.findUnique({ where: { id: Number(id) } });
+        if (!user) {
+            res.status(404).json({ success: false, message: 'User tidak ditemukan.' });
+            return;
+        }
+        if (email && email.trim() !== user.email) {
+            const existing = await prisma.user.findFirst({
+                where: { email: email.trim().toLowerCase(), id: { not: Number(id) } },
+            });
+            if (existing) {
+                res.status(400).json({ success: false, message: 'Email sudah digunakan oleh user lain.' });
+                return;
+            }
+        }
+        const updated = await prisma.user.update({
+            where: { id: Number(id) },
+            data: {
+                ...(name && { name: name.trim() }),
+                ...(email && { email: email.trim().toLowerCase() }),
+                ...(phone !== undefined && { phone: phone ? phone.trim() : null }),
+                ...(role && { role }),
+                ...(isActive !== undefined && { isActive }),
+            },
+        });
+        // Sync phone & contact to profile tables if phone was updated
+        if (phone !== undefined) {
+            const cleanPhone = phone ? phone.trim() : null;
+            if (updated.role === 'SUPER_ADMIN' || updated.role === 'ADMIN_PKL') {
+                if (cleanPhone) {
+                    await prisma.systemSetting.upsert({
+                        where: { key: 'admin_phone' },
+                        update: { value: cleanPhone },
+                        create: { key: 'admin_phone', value: cleanPhone },
+                    });
+                }
+            }
+            if (updated.role === 'STUDENT') {
+                await prisma.student.updateMany({
+                    where: { userId: updated.id },
+                    data: { contact: cleanPhone },
+                });
+            }
+            if (updated.role === 'TEACHER') {
+                await prisma.teacher.updateMany({
+                    where: { userId: updated.id },
+                    data: { contact: cleanPhone },
+                });
+            }
+            if (updated.role === 'COMPANY_SUPERVISOR') {
+                await prisma.companySupervisor.updateMany({
+                    where: { userId: updated.id },
+                    data: { contact: cleanPhone },
+                });
+            }
+        }
+        res.json({
+            success: true,
+            message: 'Data user berhasil diperbarui.',
+            data: updated,
+        });
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal memperbarui user.', error: error.message });
+    }
+};
 export const toggleUserStatus = async (req, res) => {
     try {
         const { id } = req.params;
@@ -155,8 +224,25 @@ export const toggleUserStatus = async (req, res) => {
 export const deleteUser = async (req, res) => {
     try {
         const { id } = req.params;
+        const authUser = req.user;
+        if (authUser && authUser.id === Number(id)) {
+            res.status(400).json({ success: false, message: 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan.' });
+            return;
+        }
+        const user = await prisma.user.findUnique({ where: { id: Number(id) } });
+        if (!user) {
+            res.status(404).json({ success: false, message: 'User tidak ditemukan.' });
+            return;
+        }
+        if (user.role === 'SUPER_ADMIN') {
+            const superAdminCount = await prisma.user.count({ where: { role: 'SUPER_ADMIN' } });
+            if (superAdminCount <= 1) {
+                res.status(400).json({ success: false, message: 'Tidak dapat menghapus satu-satunya akun Super Admin.' });
+                return;
+            }
+        }
         await prisma.user.delete({ where: { id: Number(id) } });
-        res.json({ success: true, message: 'User berhasil dihapus.' });
+        res.json({ success: true, message: `Akun ${user.name} berhasil dihapus.` });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal menghapus user.', error: error.message });

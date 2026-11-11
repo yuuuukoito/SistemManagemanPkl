@@ -282,47 +282,42 @@ export default function AdminUsersPage() {
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Title & Action Buttons matching Page 45 */}
+        {/* Title & Action Buttons */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Manajemen Akun & Hak Akses
+              Manajemen Akun
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Kelola seluruh akun pengguna terdaftar, atur hak akses per peran, status aktif/non-aktif, dan reset kata sandi instan.
-            </p>
           </div>
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
+            className="w-full sm:w-auto justify-center px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" /> + Tambah Akun Pengguna / Admin
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>+ Tambah Akun</span>
           </button>
         </div>
 
-        {/* 4 Stat Badges matching Real Database Counts */}
+        {/* 4 Stat Badges */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                TOTAL AKUN PENGGUNA
+                TOTAL PENGGUNA
               </span>
               <span className="text-[9px] font-bold text-emerald-700 bg-[#E6F4EA] px-2 py-0.5 rounded-full">
                 {activePercent}% AKTIF
               </span>
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
-              {totalUsersCount} <span className="text-xs text-slate-400 font-semibold">Terdaftar</span>
+              {totalUsersCount} <span className="text-xs text-slate-400 font-semibold">Pengguna</span>
             </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                AKUN SISWA PKL
-              </span>
-              <span className="text-[9px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
-                XII RPL & TKJ
+                SISWA
               </span>
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
@@ -335,9 +330,6 @@ export default function AdminUsersPage() {
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                 GURU PEMBIMBING
               </span>
-              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                MONEV AKTIF
-              </span>
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
               {teacherCount} <span className="text-xs text-slate-400 font-semibold">Guru</span>
@@ -347,10 +339,7 @@ export default function AdminUsersPage() {
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                MENTOR DUDI MITRA
-              </span>
-              <span className="text-[9px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
-                MITRA DUDI
+                MENTOR DUDI
               </span>
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
@@ -443,8 +432,8 @@ export default function AdminUsersPage() {
         {/* Table matching Page 45 */}
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200">
+            <table className="w-full text-left text-xs text-slate-600 min-w-[800px]">
+              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-4 w-10 text-center">
                     <input

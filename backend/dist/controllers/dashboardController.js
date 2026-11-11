@@ -109,6 +109,7 @@ export const getDashboardStats = async (req, res) => {
             const allAttendances = await prisma.attendance.findMany({ where: { studentId } });
             const totalHadir = allAttendances.filter((a) => a.status === 'HADIR' || a.status === 'TERLAMBAT').length;
             const totalIzinSakit = allAttendances.filter((a) => a.status === 'IZIN' || a.status === 'SAKIT').length;
+            const totalTerlambat = allAttendances.filter((a) => a.status === 'TERLAMBAT').length;
             const journals = await prisma.dailyJournal.findMany({
                 where: { studentId },
                 take: 5,
@@ -125,17 +126,26 @@ export const getDashboardStats = async (req, res) => {
                     include: { details: true },
                 })
                 : [];
+            const studentProfile = placement?.student || await prisma.student.findUnique({
+                where: { id: studentId },
+                include: { user: true },
+            });
+            const totalJournalsCount = await prisma.dailyJournal.count({ where: { studentId } });
             res.json({
                 success: true,
                 data: {
                     role,
+                    student: studentProfile,
                     placement,
                     todayAttendance,
+                    lastJournal: journals[0] || null,
                     attendanceStats: {
                         totalDays: allAttendances.length,
                         hadir: totalHadir,
+                        terlambat: totalTerlambat,
                         izinSakit: totalIzinSakit,
                     },
+                    totalJournalsCount,
                     recentJournals: journals,
                     assessments,
                 },
@@ -145,11 +155,8 @@ export const getDashboardStats = async (req, res) => {
         // 3. Teacher Dashboard Stats
         if (role === Role.TEACHER && teacherId) {
             const placementWhere = {
-                OR: [
-                    { teacherId },
-                    { teacherId: null },
-                ],
-                status: { in: ['BERJALAN', 'DISETUJUI', 'PENGAJUAN'] },
+                teacherId,
+                status: { in: ['BERJALAN', 'DISETUJUI'] },
             };
             const myStudents = await prisma.placement.findMany({
                 where: placementWhere,
@@ -164,7 +171,47 @@ export const getDashboardStats = async (req, res) => {
                         },
                     },
                 },
+                orderBy: {
+                    student: { user: { name: 'asc' } },
+                },
             });
+            // Today's date range (midnight to midnight)
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const studentIds = myStudents.map((p) => p.studentId);
+            const todayAttendances = studentIds.length > 0 ? await prisma.attendance.findMany({
+                where: {
+                    studentId: { in: studentIds },
+                    date: { gte: today, lt: tomorrow },
+                },
+            }) : [];
+            const attendanceMap = new Map();
+            for (const att of todayAttendances) {
+                attendanceMap.set(att.studentId, att);
+            }
+            let hadirCount = 0;
+            let terlambatCount = 0;
+            let izinCount = 0;
+            let sakitCount = 0;
+            for (const att of todayAttendances) {
+                if (att.status === 'HADIR')
+                    hadirCount++;
+                else if (att.status === 'TERLAMBAT')
+                    terlambatCount++;
+                else if (att.status === 'IZIN')
+                    izinCount++;
+                else if (att.status === 'SAKIT')
+                    sakitCount++;
+            }
+            const totalHadirDanTerlambat = hadirCount + terlambatCount;
+            const totalIzinSakit = izinCount + sakitCount;
+            const belumHadirCount = Math.max(0, myStudents.length - (totalHadirDanTerlambat + totalIzinSakit));
+            const studentsWithAttendance = myStudents.map((p) => ({
+                ...p,
+                todayAttendance: attendanceMap.get(p.studentId) || null,
+            }));
             // Fetch journals requiring teacher review (only MENUNGGU_REVIEW status for teacher)
             const pendingJournals = await prisma.dailyJournal.findMany({
                 where: {
@@ -197,7 +244,16 @@ export const getDashboardStats = async (req, res) => {
                     role,
                     totalMentored: myStudents.length,
                     pendingReviewCount: pendingJournals.length,
-                    students: myStudents,
+                    todayStats: {
+                        hadir: hadirCount,
+                        terlambat: terlambatCount,
+                        totalHadir: totalHadirDanTerlambat,
+                        izin: izinCount,
+                        sakit: sakitCount,
+                        totalIzinSakit,
+                        belumHadir: belumHadirCount,
+                    },
+                    students: studentsWithAttendance,
                     pendingJournals,
                     recentMonitorings,
                 },

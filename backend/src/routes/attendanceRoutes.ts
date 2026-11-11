@@ -14,7 +14,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/today', getTodayAttendance);
-router.post('/check-in', checkIn);
+router.post('/check-in', upload.single('attachment'), compressImages, checkIn);
 router.post('/check-out', checkOut);
 router.post('/leave', upload.single('attachment'), compressImages, submitLeave);
 router.get('/list', getAttendanceList);

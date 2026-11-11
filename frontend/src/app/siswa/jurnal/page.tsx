@@ -379,11 +379,8 @@ export default function SiswaJurnalPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Logbook Aktivitas PKL
+              Logbook PKL
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Catat kegiatan harian magang, kendala dan solusi, serta tinjau status verifikasi Guru &amp; Mentor DUDI.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -391,7 +388,7 @@ export default function SiswaJurnalPage() {
               onClick={handleOpenAdd}
               className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> + Tulis Jurnal Baru
+              <Plus className="w-4 h-4" /> Tulis Logbook
             </button>
           </div>
         </div>
@@ -413,7 +410,7 @@ export default function SiswaJurnalPage() {
             <div className="text-2xl font-black text-emerald-800 font-mono mt-1">
               {approvedCount}
             </div>
-            <span className="text-[10px] text-emerald-600 mt-1 block font-semibold">Tervalidasi Mentor</span>
+            <span className="text-[10px] text-emerald-600 mt-1 block font-semibold">Tervalidasi</span>
           </div>
 
           <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-4 shadow-xs">
@@ -423,7 +420,7 @@ export default function SiswaJurnalPage() {
             <div className="text-2xl font-black text-amber-800 font-mono mt-1">
               {pendingCount}
             </div>
-            <span className="text-[10px] text-amber-600 mt-1 block font-semibold">Antrean Review</span>
+            <span className="text-[10px] text-amber-600 mt-1 block font-semibold">Menunggu review</span>
           </div>
 
           <div className="bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4 shadow-xs">
@@ -433,7 +430,7 @@ export default function SiswaJurnalPage() {
             <div className="text-2xl font-black text-rose-800 font-mono mt-1">
               {revisionCount}
             </div>
-            <span className="text-[10px] text-rose-600 mt-1 block font-semibold">Ada Catatan Guru</span>
+            <span className="text-[10px] text-rose-600 mt-1 block font-semibold">Perlu perbaikan</span>
           </div>
         </div>
 
@@ -446,7 +443,7 @@ export default function SiswaJurnalPage() {
             <div>
               <h2 className="text-base font-black tracking-tight">Tulis Jurnal Hari Ini</h2>
               <p className="text-xs text-teal-100 mt-0.5">
-                Pastikan seluruh kegiatan, kendala, solusi, dan bukti foto harian terdokumentasi dengan rapi.
+                Dokumentasikan kegiatan dan kendala harian PKL.
               </p>
             </div>
           </div>

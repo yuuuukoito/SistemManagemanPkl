@@ -184,6 +184,8 @@ export const checkIn = async (req: AuthRequest, res: Response): Promise<void> =>
     }
 
     const { latitude, longitude, notes } = req.body;
+    const file = req.file;
+    const attachmentPath = file ? `/uploads/${file.filename}` : undefined;
 
     const placement = await getStudentPlacement(req.user.studentId);
     if (!placement) {
@@ -229,6 +231,7 @@ export const checkIn = async (req: AuthRequest, res: Response): Promise<void> =>
           checkInTime: now,
           status,
           notes: notes || existing.notes || 'Absen Masuk Web PKL',
+          attachment: attachmentPath || existing.attachment,
           latitude: latitude ? parseFloat(latitude) : existing.latitude,
           longitude: longitude ? parseFloat(longitude) : existing.longitude,
         },
@@ -242,6 +245,7 @@ export const checkIn = async (req: AuthRequest, res: Response): Promise<void> =>
           checkInTime: now,
           status,
           notes: notes || 'Absen Masuk Web PKL',
+          attachment: attachmentPath || null,
           latitude: latitude ? parseFloat(latitude) : null,
           longitude: longitude ? parseFloat(longitude) : null,
         },

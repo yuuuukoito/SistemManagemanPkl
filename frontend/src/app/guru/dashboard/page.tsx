@@ -42,6 +42,60 @@ export default function GuruDashboardPage() {
   const pendingReviewCount = stats?.pendingReviewCount ?? 0;
   const students = stats?.students || [];
   const pendingJournals = stats?.pendingJournals || [];
+  const todayStats = stats?.todayStats || { totalHadir: 0, hadir: 0, terlambat: 0, totalIzinSakit: 0, izin: 0, sakit: 0, belumHadir: 0 };
+
+  const formatTime = (timeStr?: string | null) => {
+    if (!timeStr) return '';
+    try {
+      const date = new Date(timeStr);
+      return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    } catch {
+      return '';
+    }
+  };
+
+  const getAttendanceBadge = (att: any) => {
+    if (!att) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+          <Clock className="w-3 h-3 text-slate-400" /> Belum Absen
+        </span>
+      );
+    }
+    if (att.status === 'HADIR') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Hadir {att.checkInTime ? `(${formatTime(att.checkInTime)})` : ''}
+        </span>
+      );
+    }
+    if (att.status === 'TERLAMBAT') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+          <Clock className="w-3 h-3 text-amber-600" /> Terlambat {att.checkInTime ? `(${formatTime(att.checkInTime)})` : ''}
+        </span>
+      );
+    }
+    if (att.status === 'SAKIT') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+          ● Sakit (Surat)
+        </span>
+      );
+    }
+    if (att.status === 'IZIN') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+          ● Izin
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+        {att.status}
+      </span>
+    );
+  };
 
   return (
     <DashboardLayout allowedRoles={['TEACHER', 'SUPER_ADMIN']}>
@@ -50,18 +104,15 @@ export default function GuruDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Dashboard Guru Pembimbing PKL
+              Dashboard Guru
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Pantau kehadiran harian siswa bimbingan, review jurnal lapangan, dan pencatatan monev berkala.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <Link
               href="/guru/monitoring"
               className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95"
             >
-              + Catat Monev Kunjungan
+              + Catat Monev
             </Link>
           </div>
         </div>
@@ -79,17 +130,21 @@ export default function GuruDashboardPage() {
           <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-xs">
             <span className="text-[10px] font-bold text-emerald-700 block uppercase tracking-wider">Presensi Hadir</span>
             <b className="text-2xl font-black text-emerald-800 font-mono mt-1 block">
-              {loading ? '-' : totalMentored > 0 ? totalMentored : 0}
+              {loading ? '-' : todayStats.totalHadir}
             </b>
-            <span className="text-[11px] text-emerald-600 font-medium font-semibold">Tepat Waktu Hari Ini</span>
+            <span className="text-[11px] text-emerald-600 font-medium font-semibold">
+              {todayStats.totalHadir > 0 ? (todayStats.terlambat > 0 ? `${todayStats.terlambat} Terlambat` : 'Tepat Waktu') : 'Belum Ada Hadir'}
+            </span>
           </div>
 
           <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-4 shadow-xs">
             <span className="text-[10px] font-bold text-amber-700 block uppercase tracking-wider">Izin / Sakit</span>
             <b className="text-2xl font-black text-amber-800 font-mono mt-1 block">
-              {loading ? '-' : 0}
+              {loading ? '-' : todayStats.totalIzinSakit}
             </b>
-            <span className="text-[11px] text-amber-600 font-medium font-semibold">Ada Surat Keterangan</span>
+            <span className="text-[11px] text-amber-600 font-medium font-semibold">
+              {todayStats.totalIzinSakit > 0 ? `${todayStats.sakit} Sakit, ${todayStats.izin} Izin` : '0 Keterangan'}
+            </span>
           </div>
 
           <div className="bg-teal-50/60 border border-teal-200/80 rounded-2xl p-4 shadow-xs">
@@ -119,10 +174,10 @@ export default function GuruDashboardPage() {
                     </span>
                   </div>
                   <p className="text-xs text-teal-100 font-medium mt-0.5">
-                    Guru Pembimbing PKL • SMK Muhammadiyah Pakem
+                    Guru Pembimbing PKL
                   </p>
                   <p className="text-[11px] text-teal-300 mt-1 font-semibold">
-                    Tahun Ajaran 2026/2027 • Koordinator Penempatan Lapangan
+                    {totalMentored > 0 ? `${totalMentored} Siswa Bimbingan Aktif` : 'Belum Ada Siswa Bimbingan'}
                   </p>
                 </div>
               </div>
@@ -143,10 +198,9 @@ export default function GuruDashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Kehadiran Siswa Hari Ini</h3>
-                  <p className="text-xs text-slate-500">Status presensi siswa magang di masing-masing DUDI</p>
                 </div>
                 <Link href="/guru/absensi" className="text-xs font-bold text-[#00695C] hover:underline flex items-center gap-1">
-                  Lihat Rekap Presensi &rarr;
+                  Lihat Semua &rarr;
                 </Link>
               </div>
 
@@ -175,9 +229,7 @@ export default function GuruDashboardPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Hadir Normal
-                        </span>
+                        {getAttendanceBadge(p.todayAttendance)}
                       </div>
                     </div>
                   ))}
@@ -192,8 +244,7 @@ export default function GuruDashboardPage() {
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Verifikasi Jurnal Logbook</h3>
-                  <p className="text-xs text-slate-500">Aktivitas yang memerlukan penilaian guru</p>
+                  <h3 className="text-sm font-bold text-slate-900">Review Logbook</h3>
                 </div>
                 <Link href="/guru/review-jurnal" className="text-xs font-bold text-[#00695C] hover:underline flex items-center gap-1">
                   Semua &rarr;
@@ -234,7 +285,7 @@ export default function GuruDashboardPage() {
                           href={`/guru/review-jurnal/${j.id}`}
                           className="py-2 px-3.5 bg-[#00897B] hover:bg-[#00796B] text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Validasi & Nilai Jurnal
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Review Logbook
                         </Link>
                       </div>
                     </div>
@@ -245,7 +296,7 @@ export default function GuruDashboardPage() {
 
             {/* Quick Action Box */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Aksi Cepat Guru</h3>
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Aksi Cepat</h3>
               <div className="space-y-2">
                 <Link
                   href="/guru/penilaian"
@@ -253,7 +304,7 @@ export default function GuruDashboardPage() {
                 >
                   <div className="flex items-center gap-2">
                     <FileText className="w-4 h-4 text-teal-700" />
-                    <span>Input Penilaian Sekolah (40% Bobot)</span>
+                    <span>Input Penilaian Sekolah</span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </Link>
@@ -264,7 +315,7 @@ export default function GuruDashboardPage() {
                 >
                   <div className="flex items-center gap-2">
                     <Download className="w-4 h-4 text-teal-700" />
-                    <span>Unduh Rekap Presensi Siswa (Excel / PDF)</span>
+                    <span>Unduh Rekap Presensi</span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </Link>

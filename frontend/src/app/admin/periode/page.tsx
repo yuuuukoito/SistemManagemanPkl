@@ -100,21 +100,19 @@ export default function AdminPeriodePage() {
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Header matching Page 36 */}
+        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Manajemen Periode PKL
+              Periode PKL
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Atur kalender tahun ajaran pelaksanaan magang, jadwal mulai hingga selesainya kegiatan, dan pantau kuota penempatan.
-            </p>
           </div>
           <button
             onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto justify-center px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" /> + Buat Periode PKL Baru
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>+ Tambah Periode</span>
           </button>
         </div>
 
@@ -128,9 +126,6 @@ export default function AdminPeriodePage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{totalPeriods} Batch</div>
-            <span className="text-[11px] text-slate-500 font-medium mt-1 block">
-              Tercatat dalam sistem
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
@@ -141,9 +136,6 @@ export default function AdminPeriodePage() {
               </div>
             </div>
             <div className="text-2xl font-black text-emerald-700 mt-1.5">{activePeriods} Aktif</div>
-            <span className="text-[11px] text-emerald-600 font-bold mt-1 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Presensi & Jurnal Terbuka
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
@@ -154,13 +146,10 @@ export default function AdminPeriodePage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{totalStudents} Siswa</div>
-            <span className="text-[11px] text-teal-700 font-bold mt-1 block">
-              Terdistribusi ke DUDI
-            </span>
           </div>
         </div>
 
-        {/* Periods Grid matching Page 36 & 37 */}
+        {/* Periods Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {loading ? (
             <div className="col-span-full py-16 text-center text-slate-400">
@@ -171,7 +160,7 @@ export default function AdminPeriodePage() {
             <div className="col-span-full py-16 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
               <Calendar className="w-10 h-10 text-slate-300 mx-auto mb-2" />
               <p className="text-sm font-bold text-slate-700">Belum ada periode PKL.</p>
-              <p className="text-xs text-slate-400 mt-1">Klik &ldquo;+ Buat Periode PKL Baru&rdquo; untuk memulai.</p>
+              <p className="text-xs text-slate-400 mt-1">Klik &ldquo;+ Tambah Periode&rdquo; untuk memulai.</p>
             </div>
           ) : (
             periods.map((p) => {

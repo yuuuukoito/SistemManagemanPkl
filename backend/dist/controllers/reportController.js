@@ -32,26 +32,41 @@ export const getRecapData = async (req, res) => {
             const teacherAssessment = p.assessments.find((a) => a.evaluatorType === EvaluatorType.TEACHER);
             const companyAssessment = p.assessments.find((a) => a.evaluatorType === EvaluatorType.COMPANY);
             let finalScore = 0;
+            let predicate = '-';
+            let predicateText = 'BELUM DINILAI';
             if (teacherAssessment && companyAssessment) {
                 finalScore = Number((teacherAssessment.finalScore * 0.4 + companyAssessment.finalScore * 0.6).toFixed(2));
+                if (finalScore >= 90)
+                    predicate = 'A';
+                else if (finalScore >= 80)
+                    predicate = 'B';
+                else if (finalScore >= 70)
+                    predicate = 'C';
+                else if (finalScore > 0)
+                    predicate = 'D';
+                predicateText = predicate === 'A' ? 'SANGAT BAIK' : predicate === 'B' ? 'BAIK' : predicate === 'C' ? 'CUKUP' : 'KURANG';
             }
-            else if (companyAssessment) {
-                finalScore = companyAssessment.finalScore;
-            }
-            else if (teacherAssessment) {
-                finalScore = teacherAssessment.finalScore;
-            }
-            let predicate = 'C';
-            if (finalScore >= 90)
-                predicate = 'A';
-            else if (finalScore >= 80)
-                predicate = 'B';
-            else if (finalScore >= 70)
-                predicate = 'C';
-            else if (finalScore > 0)
-                predicate = 'D';
-            else
+            else if (!teacherAssessment && !companyAssessment) {
                 predicate = '-';
+                predicateText = 'BELUM DINILAI';
+            }
+            else if (!teacherAssessment) {
+                predicate = '-';
+                predicateText = 'MENUNGGU NILAI SEKOLAH';
+            }
+            else {
+                predicate = '-';
+                predicateText = 'MENUNGGU NILAI INDUSTRI';
+            }
+            const teacherScore = teacherAssessment?.finalScore || 0;
+            const companyScore = companyAssessment?.finalScore || 0;
+            const schoolWeight = Number((teacherScore * 0.4).toFixed(1));
+            const dudiWeight = Number((companyScore * 0.6).toFixed(1));
+            const attendanceRate = totalAttendance > 0 ? `${Math.round(((hadir + terlambat) / totalAttendance) * 100)}%` : '0%';
+            const attendanceDays = `${hadir + terlambat} / ${totalAttendance} Hari`;
+            const journalRate = totalJournals > 0 ? `${Math.round((approvedJournals / totalJournals) * 100)}%` : '0%';
+            const journalCount = `${approvedJournals} Disetujui`;
+            const predicateBadge = predicate;
             return {
                 placementId: p.id,
                 nis: p.student.nis,
@@ -63,11 +78,25 @@ export const getRecapData = async (req, res) => {
                 teacherName: p.teacher?.user.name || '-',
                 supervisorName: p.companySupervisor?.user.name || '-',
                 periodName: p.period.name,
+                attendanceRate,
+                attendanceDays,
+                journalRate,
+                journalCount,
+                schoolScore: teacherScore > 0 ? teacherScore.toFixed(1) : '-',
+                schoolWeight: teacherScore > 0 ? `Bobot: ${schoolWeight}` : 'Bobot: 0',
+                dudiScore: companyScore > 0 ? companyScore.toFixed(1) : '-',
+                dudiWeight: companyScore > 0 ? `Bobot: ${dudiWeight}` : 'Bobot: 0',
+                finalScore: finalScore > 0 ? finalScore.toFixed(1) : '-',
+                predicate,
+                predicateBadge,
+                predicateText,
+                hasCompanyScore: !!companyAssessment,
+                hasTeacherScore: !!teacherAssessment,
                 attendance: { total: totalAttendance, hadir, terlambat, izin, sakit, alpa },
                 journals: { total: totalJournals, approved: approvedJournals },
                 scores: {
-                    teacherScore: teacherAssessment?.finalScore || 0,
-                    companyScore: companyAssessment?.finalScore || 0,
+                    teacherScore,
+                    companyScore,
                     finalScore,
                     predicate,
                 },
@@ -106,8 +135,9 @@ export const generateStudentPdfReport = async (req, res) => {
         res.setHeader('Content-Disposition', `attachment; filename=Laporan_PKL_${placement.student.nis}_${placement.student.user.name.replace(/\s+/g, '_')}.pdf`);
         doc.pipe(res);
         // Header / Kop Dokumen
-        doc.fontSize(16).font('Helvetica-Bold').text('LEMBAR PENILAIAN & LAPORAN PRAKTIK KERJA LAPANGAN (PKL)', { align: 'center' });
-        doc.fontSize(11).font('Helvetica').text('SEKOLAH MENENGAH KEJURUAN (SMK) REKAYASA PERANGKAT LUNAK', { align: 'center' });
+        doc.fontSize(15).font('Helvetica-Bold').text('LEMBAR PENILAIAN & LAPORAN PRAKTIK KERJA LAPANGAN (PKL)', { align: 'center' });
+        const majorTitle = placement.student.major ? `KOMPETENSI KEAHLIAN: ${placement.student.major.toUpperCase()}` : 'PROGRAM PRAKTIK KERJA LAPANGAN (PKL)';
+        doc.fontSize(10.5).font('Helvetica').text(majorTitle, { align: 'center' });
         doc.text(`Tahun Ajaran: ${placement.period.academicYear} | Periode: ${placement.period.name}`, { align: 'center' });
         doc.moveDown(0.5);
         doc.moveTo(40, doc.y).lineTo(555, doc.y).stroke('#333333');
@@ -119,7 +149,7 @@ export const generateStudentPdfReport = async (req, res) => {
         doc.text(`NIS / NISN          : ${placement.student.nis} / ${placement.student.nisn}`);
         doc.text(`Kelas / Jurusan     : ${placement.student.className} / ${placement.student.major}`);
         doc.text(`Tempat PKL (DUDI)  : ${placement.company.name}`);
-        doc.text(`Divisi / Posisi     : ${placement.division || 'Software Development'}`);
+        doc.text(`Divisi / Posisi     : ${placement.division || '-'}`);
         doc.text(`Guru Pembimbing    : ${placement.teacher?.user.name || '-'}`);
         doc.text(`Mentor Industri    : ${placement.companySupervisor?.user.name || '-'}`);
         doc.moveDown(1);
@@ -155,26 +185,32 @@ export const generateStudentPdfReport = async (req, res) => {
             }
         }
         doc.moveDown(0.5);
-        let finalScore = 0;
+        let finalScoreText = '-';
+        let predicate = 'Belum Lengkap';
         if (teacherAssessment && companyAssessment) {
-            finalScore = Number((teacherAssessment.finalScore * 0.4 + companyAssessment.finalScore * 0.6).toFixed(2));
+            const finalScore = Number((teacherAssessment.finalScore * 0.4 + companyAssessment.finalScore * 0.6).toFixed(2));
+            let pGrade = 'C (Cukup)';
+            if (finalScore >= 90)
+                pGrade = 'A (Sangat Baik)';
+            else if (finalScore >= 80)
+                pGrade = 'B (Baik)';
+            else if (finalScore >= 70)
+                pGrade = 'C (Cukup)';
+            else if (finalScore > 0)
+                pGrade = 'D (Kurang)';
+            finalScoreText = `${finalScore}`;
+            predicate = pGrade;
         }
-        else if (companyAssessment) {
-            finalScore = companyAssessment.finalScore;
+        else if (!teacherAssessment && !companyAssessment) {
+            predicate = 'Belum Ada Penilaian';
         }
-        else if (teacherAssessment) {
-            finalScore = teacherAssessment.finalScore;
+        else if (!teacherAssessment) {
+            predicate = 'Menunggu Nilai Pembimbing Sekolah';
         }
-        let predicate = 'C';
-        if (finalScore >= 90)
-            predicate = 'A (Sangat Baik)';
-        else if (finalScore >= 80)
-            predicate = 'B (Baik)';
-        else if (finalScore >= 70)
-            predicate = 'C (Cukup)';
-        else if (finalScore > 0)
-            predicate = 'D (Kurang)';
-        doc.fontSize(11).font('Helvetica-Bold').text(`NILAI AKHIR GABUNGAN: ${finalScore} | PREDIKAT: ${predicate}`, { underline: true });
+        else {
+            predicate = 'Menunggu Nilai Pembimbing Industri';
+        }
+        doc.fontSize(11).font('Helvetica-Bold').text(`NILAI AKHIR GABUNGAN: ${finalScoreText} | STATUS / PREDIKAT: ${predicate}`, { underline: true });
         doc.moveDown(1.5);
         // Tanda Tangan
         doc.fontSize(10).font('Helvetica');

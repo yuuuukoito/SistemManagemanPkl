@@ -14,14 +14,15 @@ export default function GuruPenilaianPage() {
 
   // Rubrik Penilaian Sekolah (40% Bobot)
   const defaultAspects = [
-    { aspectName: 'Kedisiplinan & Presensi Kehadiran', score: 88, weight: 0.25, notes: 'Kehadiran dan kepatuhan jam kerja DUDI' },
-    { aspectName: 'Kelengkapan & Ketepatan Jurnal Harian', score: 92, weight: 0.25, notes: 'Ketertiban mengisi logbook harian' },
-    { aspectName: 'Sikap, Etika & Komunikasi', score: 90, weight: 0.25, notes: 'Santun, beretika, dan komunikatif di industri' },
-    { aspectName: 'Penyusunan Naskah Laporan Akhir PKL', score: 85, weight: 0.25, notes: 'Struktur dan kelengkapan dokumentasi' },
+    { aspectName: 'Kedisiplinan & Presensi Kehadiran', score: '', weight: 0.25, notes: 'Kehadiran dan kepatuhan jam kerja DUDI' },
+    { aspectName: 'Kelengkapan & Ketepatan Jurnal Harian', score: '', weight: 0.25, notes: 'Ketertiban mengisi logbook harian' },
+    { aspectName: 'Sikap, Etika & Komunikasi', score: '', weight: 0.25, notes: 'Santun, beretika, dan komunikatif di industri' },
+    { aspectName: 'Penyusunan Naskah Laporan Akhir PKL', score: '', weight: 0.25, notes: 'Struktur dan kelengkapan dokumentasi' },
   ];
 
   const [aspects, setAspects] = useState<any[]>(defaultAspects);
   const [feedback, setFeedback] = useState('');
+  const [isAssessed, setIsAssessed] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -46,10 +47,16 @@ export default function GuruPenilaianPage() {
       if (teacherAss && teacherAss.details?.length > 0) {
         setAspects(teacherAss.details);
         setFeedback(teacherAss.feedback || '');
+        setIsAssessed(true);
       } else {
-        setAspects(defaultAspects);
+        setAspects(defaultAspects.map((a) => ({ ...a, score: '' })));
         setFeedback('');
+        setIsAssessed(false);
       }
+    } else {
+      setAspects(defaultAspects.map((a) => ({ ...a, score: '' })));
+      setFeedback('');
+      setIsAssessed(false);
     }
   };
 
@@ -57,22 +64,28 @@ export default function GuruPenilaianPage() {
     loadData();
   }, []);
 
-  const handleScoreChange = (index: number, val: number) => {
+  const handleScoreChange = (index: number, val: any) => {
     const updated = [...aspects];
-    updated[index].score = Number(val);
+    updated[index].score = val === '' ? '' : Math.min(100, Math.max(0, Number(val)));
     setAspects(updated);
   };
+
+  // Check if all aspects are filled
+  const hasAllScores = aspects.every((a) => a.score !== '' && a.score !== null && !isNaN(Number(a.score)));
 
   // Calculate live score
   let totalScoreTimesWeight = 0;
   let totalWeight = 0;
   for (const a of aspects) {
-    totalScoreTimesWeight += (Number(a.score) || 0) * (Number(a.weight) || 1);
-    totalWeight += Number(a.weight) || 1;
+    if (a.score !== '' && a.score !== null && !isNaN(Number(a.score))) {
+      totalScoreTimesWeight += Number(a.score) * (Number(a.weight) || 1);
+      totalWeight += Number(a.weight) || 1;
+    }
   }
-  const calculatedFinalScore = totalWeight > 0 ? Number((totalScoreTimesWeight / totalWeight).toFixed(2)) : 0;
+  const calculatedFinalScore = hasAllScores && totalWeight > 0 ? Number((totalScoreTimesWeight / totalWeight).toFixed(2)) : 0;
 
-  const getPredikat = (score: number) => {
+  const getPredikat = (score: number, valid: boolean) => {
+    if (!valid) return { label: 'Belum Dinilai', color: 'text-slate-600 bg-slate-100 border-slate-300' };
     if (score >= 90) return { label: 'Sangat Baik (A)', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
     if (score >= 80) return { label: 'Baik (B+)', color: 'text-teal-700 bg-teal-50 border-teal-200' };
     if (score >= 70) return { label: 'Cukup (B)', color: 'text-amber-700 bg-amber-50 border-amber-200' };
@@ -82,6 +95,12 @@ export default function GuruPenilaianPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlacement) return;
+
+    if (!hasAllScores) {
+      setMessage('Harap lengkapi semua nilai aspek evaluasi (0 - 100) sebelum menyimpan.');
+      return;
+    }
+
     setSubmitting(true);
     setMessage('');
 
@@ -89,10 +108,11 @@ export default function GuruPenilaianPage() {
       placementId: selectedPlacement.id,
       evaluatorType: 'TEACHER',
       feedback,
-      details: aspects,
+      details: aspects.map((a) => ({ ...a, score: Number(a.score) })),
     });
 
     if (res.success) {
+      setIsAssessed(true);
       setMessage('Penilaian aspek sekolah berhasil disimpan!');
     } else {
       setMessage(res.message || 'Gagal menyimpan penilaian.');
@@ -103,15 +123,12 @@ export default function GuruPenilaianPage() {
   return (
     <DashboardLayout allowedRoles={['TEACHER', 'ADMIN_PKL', 'SUPER_ADMIN']}>
       <div className="space-y-6">
-        {/* Header matching Page 18 & 22 */}
+        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Penilaian Aspek Sekolah (Guru Pembimbing)
+              Penilaian Siswa (Aspek Sekolah)
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Input penilaian kedisiplinan, kerapian logbook harian, sikap/etika, dan naskah laporan PKL (Bobot 40% Nilai Akhir).
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200/80 text-[#00695C] text-xs font-bold flex items-center gap-1.5">
@@ -183,14 +200,14 @@ export default function GuruPenilaianPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span
-                      className={`px-3 py-1 rounded-full text-xs font-black border ${getPredikat(calculatedFinalScore).color}`}
+                      className={`px-3 py-1 rounded-full text-xs font-black border ${getPredikat(calculatedFinalScore, hasAllScores).color}`}
                     >
-                      Predikat: {getPredikat(calculatedFinalScore).label}
+                      Status: {getPredikat(calculatedFinalScore, hasAllScores).label}
                     </span>
                     <div className="text-right">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">NILAI AKHIR</span>
                       <div className="text-2xl font-black text-[#00695C] font-mono leading-none">
-                        {calculatedFinalScore}
+                        {hasAllScores ? calculatedFinalScore : '-'}
                       </div>
                     </div>
                   </div>
@@ -226,18 +243,19 @@ export default function GuruPenilaianPage() {
                           min="0"
                           max="100"
                           step="1"
-                          value={asp.score}
-                          onChange={(e) => handleScoreChange(idx, Number(e.target.value))}
+                          value={asp.score === '' ? 0 : asp.score}
+                          onChange={(e) => handleScoreChange(idx, e.target.value)}
                           className="flex-1 accent-[#00695C] cursor-pointer"
                         />
-                        <div className="w-16">
+                        <div className="w-20">
                           <input
                             type="number"
                             min="0"
                             max="100"
+                            placeholder="0-100"
                             value={asp.score}
-                            onChange={(e) => handleScoreChange(idx, Number(e.target.value))}
-                            className="w-full px-2 py-1 text-xs font-mono font-bold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
+                            onChange={(e) => handleScoreChange(idx, e.target.value)}
+                            className="w-full px-2 py-1.5 text-xs font-mono font-bold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                           />
                         </div>
                       </div>

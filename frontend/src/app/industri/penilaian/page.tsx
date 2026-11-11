@@ -28,15 +28,15 @@ import {
 } from 'lucide-react';
 
 const defaultHardSkillTemplates = [
-  { id: 1, name: 'Penguasaan Alat & Penerapan SOP Industri', desc: 'Kemampuan mengoperasikan peralatan dan mematuhi SOP kerja keselamatan & kesehatan kerja (K3)', score: 85 },
-  { id: 2, name: 'Kualitas & Ketepatan Hasil Kerja Lapangan', desc: 'Akurasi, kerapian, dan kesesuaian output pekerjaan dengan standar mutu industri', score: 85 },
-  { id: 3, name: 'Troubleshooting & Problem Solving', desc: 'Ketelitian menganalisis kendala teknis dan menemukan solusi praktis di lapangan', score: 85 },
+  { id: 1, name: 'Penguasaan Alat & Penerapan SOP Industri', desc: 'Kemampuan mengoperasikan peralatan dan mematuhi SOP kerja keselamatan & kesehatan kerja (K3)', score: '' as any },
+  { id: 2, name: 'Kualitas & Ketepatan Hasil Kerja Lapangan', desc: 'Akurasi, kerapian, dan kesesuaian output pekerjaan dengan standar mutu industri', score: '' as any },
+  { id: 3, name: 'Troubleshooting & Problem Solving', desc: 'Ketelitian menganalisis kendala teknis dan menemukan solusi praktis di lapangan', score: '' as any },
 ];
 
 const defaultSoftSkillTemplates = [
-  { id: 1, name: 'Kedisiplinan & Kehadiran (On-Time)', desc: 'Ketepatan waktu hadir, ketaatan jam kerja, dan komitmen jadwal penugasan', score: 85 },
-  { id: 2, name: 'Inisiatif, Kreativitas & Kemandirian', desc: 'Kemauan proaktif membantu tim, mencari tugas tanpa disuruh berulang kali', score: 85 },
-  { id: 3, name: 'Kerjasama Tim, Komunikasi & Etika Sopan', desc: 'Sikap sopan santun kepada pembimbing/karyawan, komunikasi santun dan kerjasama', score: 85 },
+  { id: 1, name: 'Kedisiplinan & Kehadiran (On-Time)', desc: 'Ketepatan waktu hadir, ketaatan jam kerja, dan komitmen jadwal penugasan', score: '' as any },
+  { id: 2, name: 'Inisiatif, Kreativitas & Kemandirian', desc: 'Kemauan proaktif membantu tim, mencari tugas tanpa disuruh berulang kali', score: '' as any },
+  { id: 3, name: 'Kerjasama Tim, Komunikasi & Etika Sopan', desc: 'Sikap sopan santun kepada pembimbing/karyawan, komunikasi santun dan kerjasama', score: '' as any },
 ];
 
 export default function IndustriPenilaianPage() {
@@ -71,7 +71,7 @@ export default function IndustriPenilaianPage() {
           id: idx + 1,
           name: cleanName,
           desc: d.notes || '',
-          score: Number(d.score) || 0,
+          score: d.score !== undefined && d.score !== null ? Number(d.score) : '',
         };
         if (d.aspectName.toLowerCase().includes('soft') || idx >= 3) {
           loadedSoft.push(item);
@@ -93,8 +93,8 @@ export default function IndustriPenilaianPage() {
       }
     } else {
       setIsSavedInDb(false);
-      setHardSkills(defaultHardSkillTemplates.map((h) => ({ ...h, score: 85 })));
-      setSoftSkills(defaultSoftSkillTemplates.map((s) => ({ ...s, score: 85 })));
+      setHardSkills(defaultHardSkillTemplates.map((h) => ({ ...h, score: '' })));
+      setSoftSkills(defaultSoftSkillTemplates.map((s) => ({ ...s, score: '' })));
       setDudiNotes('');
     }
   };
@@ -161,7 +161,13 @@ export default function IndustriPenilaianPage() {
     applyAssessmentToForm(placement.companyAssessment);
   };
 
+  // Check if all criteria are filled
+  const hasAllScores = [...hardSkills, ...softSkills].every(
+    (item) => item.score !== '' && item.score !== null && !isNaN(Number(item.score))
+  );
+
   const calculateFinalAverage = () => {
+    if (!hasAllScores) return 0;
     const all = [...hardSkills, ...softSkills];
     const sum = all.reduce((acc, curr) => acc + (Number(curr.score) || 0), 0);
     return Math.round(sum / (all.length || 1));
@@ -176,8 +182,8 @@ export default function IndustriPenilaianPage() {
 
   const finalScore = calculateFinalAverage();
 
-  const handleScoreChange = (type: 'hard' | 'soft', index: number, val: number) => {
-    const boundedVal = isNaN(val) ? 0 : Math.min(100, Math.max(0, val));
+  const handleScoreChange = (type: 'hard' | 'soft', index: number, val: any) => {
+    const boundedVal = val === '' ? '' : isNaN(Number(val)) ? '' : Math.min(100, Math.max(0, Number(val)));
     if (type === 'hard') {
       const updated = [...hardSkills];
       updated[index].score = boundedVal;
@@ -197,6 +203,15 @@ export default function IndustriPenilaianPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPlacement) return;
+
+    if (!hasAllScores) {
+      setMessage({
+        type: 'error',
+        text: 'Harap lengkapi seluruh kriteria nilai kompetensi teknis & etika industri (0 - 100) sebelum menyimpan evaluasi.',
+      });
+      return;
+    }
+
     setSubmitting(true);
     setMessage(null);
 
@@ -266,6 +281,9 @@ export default function IndustriPenilaianPage() {
   };
 
   const predicateInfo = useMemo(() => {
+    if (!hasAllScores) {
+      return { label: 'Belum Dinilai', color: 'text-slate-600 bg-slate-100 border-slate-300' };
+    }
     if (finalScore >= 90) {
       return { label: 'A (Sangat Baik)', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
     }
@@ -276,7 +294,7 @@ export default function IndustriPenilaianPage() {
       return { label: 'C (Cukup)', color: 'text-amber-700 bg-amber-50 border-amber-200' };
     }
     return { label: 'D (Kurang)', color: 'text-rose-700 bg-rose-50 border-rose-200' };
-  }, [finalScore]);
+  }, [finalScore, hasAllScores]);
 
   // Real aggregate statistics of interns in this company
   const evaluatedInterns = interns.filter((i) => Boolean(i.companyAssessment));
@@ -296,14 +314,7 @@ export default function IndustriPenilaianPage() {
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold mb-2">
-              <Award className="w-3.5 h-3.5 text-teal-700" />
-              Sertifikasi & Evaluasi Magang DUDI
-            </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Penilaian PKL Siswa</h1>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Formulir evaluasi kompetensi teknis dan integritas kerja siswa magang untuk penerbitan sertifikat industri
-            </p>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Penilaian Siswa (Industri)</h1>
           </div>
 
           {selectedPlacement && (
@@ -313,7 +324,7 @@ export default function IndustriPenilaianPage() {
                 target="_blank"
                 className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-2xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer"
               >
-                <Printer className="w-4 h-4 text-slate-500" /> Cetak Nilai PDF
+                <Printer className="w-4 h-4 text-slate-500" /> Cetak Nilai
               </Link>
             </div>
           )}
@@ -394,7 +405,7 @@ export default function IndustriPenilaianPage() {
                   <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Siswa Terpilih</span>
                   <ShieldCheck className="w-4 h-4 text-teal-600" />
                 </div>
-                <div className="text-2xl font-black text-teal-800 font-mono">{finalScore}</div>
+                <div className="text-2xl font-black text-teal-800 font-mono">{hasAllScores ? finalScore : '-'}</div>
                 <p className="text-[10px] text-teal-700 font-bold mt-0.5">{predicateInfo.label}</p>
               </div>
             </div>
@@ -536,11 +547,11 @@ export default function IndustriPenilaianPage() {
                   </div>
 
                   <div className="flex items-baseline gap-3 my-2">
-                    <span className="text-5xl font-black font-mono tracking-tight text-white">{finalScore}</span>
+                    <span className="text-5xl font-black font-mono tracking-tight text-white">{hasAllScores ? finalScore : '-'}</span>
                     <span className="text-xs text-teal-200 font-bold">/ 100</span>
                     <div className="ml-auto">
                       <span className={`text-xs font-black px-3 py-1.5 rounded-full border ${predicateInfo.color}`}>
-                        PREDIKAT {predicateInfo.label}
+                        {hasAllScores ? `PREDIKAT ${predicateInfo.label}` : 'STATUS: BELUM LENGKAP'}
                       </span>
                     </div>
                   </div>
@@ -549,19 +560,19 @@ export default function IndustriPenilaianPage() {
                     <div>
                       <div className="flex justify-between text-[11px] text-teal-200 mb-1">
                         <span>Hard Skill Lapangan (50%)</span>
-                        <span className="font-bold text-white">{hardAverage} Pts</span>
+                        <span className="font-bold text-white">{hasAllScores ? `${hardAverage} Pts` : '-'}</span>
                       </div>
                       <div className="w-full bg-white/10 rounded-full h-2">
-                        <div className="bg-emerald-400 h-2 rounded-full transition-all duration-300" style={{ width: `${hardAverage}%` }} />
+                        <div className="bg-emerald-400 h-2 rounded-full transition-all duration-300" style={{ width: `${hasAllScores ? hardAverage : 0}%` }} />
                       </div>
                     </div>
                     <div>
                       <div className="flex justify-between text-[11px] text-teal-200 mb-1">
                         <span>Soft Skill & Sikap (50%)</span>
-                        <span className="font-bold text-white">{softAverage} Pts</span>
+                        <span className="font-bold text-white">{hasAllScores ? `${softAverage} Pts` : '-'}</span>
                       </div>
                       <div className="w-full bg-white/10 rounded-full h-2">
-                        <div className="bg-teal-300 h-2 rounded-full transition-all duration-300" style={{ width: `${softAverage}%` }} />
+                        <div className="bg-teal-300 h-2 rounded-full transition-all duration-300" style={{ width: `${hasAllScores ? softAverage : 0}%` }} />
                       </div>
                     </div>
                   </div>
@@ -569,7 +580,7 @@ export default function IndustriPenilaianPage() {
                   <div className="mt-4 pt-3.5 border-t border-white/10 flex items-center gap-2 text-xs text-teal-100">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span>
-                      Kelayakan Sertifikat: <strong className="text-white">{finalScore >= 75 ? 'Layak Diterbitkan (Kompeten)' : 'Perlu Bimbingan Ulang'}</strong>
+                      Kelayakan Sertifikat: <strong className="text-white">{hasAllScores ? (finalScore >= 75 ? 'Layak Diterbitkan (Kompeten)' : 'Perlu Bimbingan Ulang') : 'Menunggu Pengisian Nilai'}</strong>
                     </span>
                   </div>
                 </div>
@@ -645,7 +656,7 @@ export default function IndustriPenilaianPage() {
                           <p className="text-[11px] text-slate-500 mt-0.5">Penilaian keterampilan teknis spesifik di tempat kerja</p>
                         </div>
                         <span className="text-xs font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200 font-mono">
-                          Rata-rata: {hardAverage}
+                          Rata-rata: {hasAllScores ? hardAverage : '-'}
                         </span>
                       </div>
 
@@ -665,9 +676,10 @@ export default function IndustriPenilaianPage() {
                                   type="number"
                                   min="0"
                                   max="100"
+                                  placeholder="0-100"
                                   value={item.score}
-                                  onChange={(e) => handleScoreChange('hard', idx, Number(e.target.value))}
-                                  className="w-16 px-2.5 py-1.5 text-center font-mono font-black text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 text-slate-900 shadow-xs"
+                                  onChange={(e) => handleScoreChange('hard', idx, e.target.value)}
+                                  className="w-20 px-2.5 py-1.5 text-center font-mono font-black text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 text-slate-900 shadow-xs"
                                 />
                                 <span className="text-[10px] text-slate-400 font-bold">/100</span>
                               </div>
@@ -678,8 +690,8 @@ export default function IndustriPenilaianPage() {
                                 type="range"
                                 min="0"
                                 max="100"
-                                value={item.score}
-                                onChange={(e) => handleScoreChange('hard', idx, Number(e.target.value))}
+                                value={item.score === '' ? 0 : item.score}
+                                onChange={(e) => handleScoreChange('hard', idx, e.target.value)}
                                 className="w-full accent-teal-700 cursor-pointer h-1.5 bg-slate-200 rounded-lg appearance-none"
                               />
                             </div>
@@ -699,7 +711,7 @@ export default function IndustriPenilaianPage() {
                           <p className="text-[11px] text-slate-500 mt-0.5">Penilaian etos kerja, kedisiplinan dan komunikasi interpersonal</p>
                         </div>
                         <span className="text-xs font-bold text-cyan-800 bg-cyan-50 px-2.5 py-1 rounded-full border border-cyan-200 font-mono">
-                          Rata-rata: {softAverage}
+                          Rata-rata: {hasAllScores ? softAverage : '-'}
                         </span>
                       </div>
 
@@ -719,9 +731,10 @@ export default function IndustriPenilaianPage() {
                                   type="number"
                                   min="0"
                                   max="100"
+                                  placeholder="0-100"
                                   value={item.score}
-                                  onChange={(e) => handleScoreChange('soft', idx, Number(e.target.value))}
-                                  className="w-16 px-2.5 py-1.5 text-center font-mono font-black text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 text-slate-900 shadow-xs"
+                                  onChange={(e) => handleScoreChange('soft', idx, e.target.value)}
+                                  className="w-20 px-2.5 py-1.5 text-center font-mono font-black text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 text-slate-900 shadow-xs"
                                 />
                                 <span className="text-[10px] text-slate-400 font-bold">/100</span>
                               </div>
@@ -732,8 +745,8 @@ export default function IndustriPenilaianPage() {
                                 type="range"
                                 min="0"
                                 max="100"
-                                value={item.score}
-                                onChange={(e) => handleScoreChange('soft', idx, Number(e.target.value))}
+                                value={item.score === '' ? 0 : item.score}
+                                onChange={(e) => handleScoreChange('soft', idx, e.target.value)}
                                 className="w-full accent-cyan-700 cursor-pointer h-1.5 bg-slate-200 rounded-lg appearance-none"
                               />
                             </div>

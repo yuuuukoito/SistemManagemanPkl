@@ -216,24 +216,21 @@ export default function AdminLaporanPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Rekapitulasi & Laporan Nilai Akhir PKL
+              Laporan Nilai PKL
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Nilai Akhir terintegrasi otomatis: 40% Monev & Laporan Sekolah + 60% Penilaian Kinerja Mentor Industri DUDI.
-            </p>
           </div>
           <div className="flex items-center gap-2.5 no-print">
             <button
               onClick={handleExportCsv}
               className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Ekspor Excel / CSV
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Ekspor CSV
             </button>
             <button
               onClick={() => window.print()}
               className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
             >
-              <Printer className="w-4 h-4" /> Cetak Rapor & Rekap
+              <Printer className="w-4 h-4" /> Cetak Laporan
             </button>
           </div>
         </div>
@@ -358,8 +355,8 @@ export default function AdminLaporanPage() {
         {/* Table */}
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200">
+            <table className="w-full text-left text-xs text-slate-600 min-w-[860px]">
+              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-4 w-10 text-center">No</th>
                   <th className="px-5 py-4">NAMA & NIS SISWA</th>

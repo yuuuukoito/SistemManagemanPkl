@@ -293,33 +293,31 @@ export default function AdminPengaturanPage() {
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
               <Clock className="w-6 h-6 text-[#00695C]" />
-              Jadwal Presensi per Mitra DUDI & Titik Geofence
+              Pengaturan Presensi & Lokasi
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Atur jam kerja, shift industri, serta titik koordinat radius presensi (titik kumpul) langsung pada peta interaktif.
-            </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setShowCopyModal(true)}
               disabled={companies.length <= 1}
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
             >
-              <Copy className="w-3.5 h-3.5 text-slate-500" /> Salin dari DUDI Lain
+              <Copy className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span>Salin Jadwal</span>
             </button>
             <button
               type="button"
               onClick={handleSave}
               disabled={saving || !selectedCompanyId}
-              className="px-5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95 disabled:opacity-60"
+              className="flex-1 sm:flex-none justify-center px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95 disabled:opacity-60 whitespace-nowrap"
             >
               {saving ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
               )}
-              <span>Simpan Jadwal & Titik Map</span>
+              <span>Simpan Pengaturan</span>
             </button>
           </div>
         </div>

@@ -56,6 +56,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
     );
   }
 
+  const isSuperAdminOrAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN_PKL';
+
   return (
     <div className="h-screen w-full flex flex-col bg-[#F4F8F6] text-slate-900 overflow-hidden">
       <Navbar
@@ -67,13 +69,17 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
           isOpenMobile={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
-        <main className="flex-1 p-3 sm:p-6 md:p-8 overflow-y-auto w-full max-w-[1600px] mx-auto pb-20 md:pb-8">
+        <main
+          className={`flex-1 p-3 sm:p-6 md:p-8 overflow-y-auto w-full max-w-[1600px] mx-auto ${
+            isSuperAdminOrAdmin ? 'pb-6 md:pb-8' : 'pb-20 md:pb-8'
+          }`}
+        >
           {children}
         </main>
       </div>
 
-      {/* Bottom Navigation for mobile view */}
-      <MobileBottomNav />
+      {/* Bottom Navigation for mobile view (non-admin roles) */}
+      {!isSuperAdminOrAdmin && <MobileBottomNav />}
     </div>
   );
 };

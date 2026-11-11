@@ -45,9 +45,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
     const granted = await requestNotificationPermission();
     if (granted) {
       setNotifPermission('granted');
-      showToast('success', '🔔 Gelembung notifikasi HP & Laptop berhasil diaktifkan!', 4000);
-      sendSystemNotification('PantauPKL Aktif 🚀', {
-        body: 'Notifikasi gelembung sistem siap menerima pembaruan presensi & logbook!',
+      showToast('success', 'Notifikasi sistem berhasil diaktifkan.', 3500, 'Notifikasi Aktif');
+      sendSystemNotification('PantauPKL Aktif', {
+        body: 'Notifikasi sistem siap menerima pembaruan presensi & logbook!',
         url: user?.role === 'STUDENT' ? '/siswa/dashboard' : '/guru/dashboard',
       });
     } else {
@@ -55,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
     }
   };
 
-  // Play subtle sound chime for new incoming notifications
+  // Play subtle sound chime for new incoming notifications (soft native-like ding)
   const playNotifSound = () => {
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -66,16 +66,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, now); // D5
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.12); // A5
+      osc.frequency.setValueAtTime(659.25, now);
+      osc.frequency.setValueAtTime(880, now + 0.08);
 
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.35);
+      osc.stop(now + 0.2);
     } catch {
       // Audio autoplay policy fallback
     }
@@ -127,11 +127,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
           if (brandNew.length > 0) {
             brandNew.forEach((n: any) => {
               knownNotifIdsRef.current.add(n.id);
-              // Pop up toast alert on top of screen
+              // Pop up sleek toast alert on top of screen
               showToast(
                 n.type === 'ERROR' ? 'error' : n.type === 'WARNING' ? 'warning' : 'info',
-                `🔔 ${n.title}: ${n.message}`,
-                5000
+                n.message,
+                4500,
+                n.title
               );
 
               // Native system notification (Android notification bar / Windows notification center)
@@ -158,8 +159,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
   useEffect(() => {
     loadNotifications();
-    // Fast polling every 4 seconds for responsive real-time experience
-    const interval = setInterval(loadNotifications, 4000);
+    // Balanced polling interval (10s) with visibility check to reduce tunnel/network contention
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadNotifications();
+      }
+    }, 10000);
     return () => clearInterval(interval);
   }, [user]);
 
@@ -256,52 +261,39 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   };
 
   return (
-    <header className="h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 bg-white border-b border-slate-200/90 z-30 transition-all shadow-xs">
-      <div className="flex items-center gap-2 sm:gap-3">
+    <header className="h-16 shrink-0 flex items-center justify-between px-3 sm:px-6 bg-white border-b border-slate-200/90 z-30 transition-all shadow-xs overflow-hidden">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2">
         {onToggleSidebar && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="p-2 -ml-1 text-slate-600 hover:text-teal-700 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer"
+            className="p-2 -ml-1 text-slate-600 hover:text-teal-700 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer shrink-0"
             title={isMobileSidebarOpen ? 'Tutup Menu' : 'Buka Menu'}
           >
             {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         )}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="md:hidden">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="md:hidden shrink-0">
             <PantauLogo size="sm" showText={false} />
           </div>
-          <div>
-            <h1 className="font-bold text-slate-900 text-xs sm:text-sm tracking-tight leading-tight">
-              Sistem Manajemen PKL
+          <div className="min-w-0">
+            <h1 className="font-bold text-slate-900 text-xs sm:text-sm tracking-tight leading-tight truncate">
+              <span className="sm:hidden">PantauPKL</span>
+              <span className="hidden sm:inline">Sistem Manajemen PKL</span>
             </h1>
-            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
+            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium hidden sm:block truncate">
               SMK Digital Platform • Dashboard Pusat 2026
             </p>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
         {/* Role pill badge (matching PDF top bar) */}
         <div className="hidden sm:flex items-center gap-2">
           {getRoleBadge(user?.role)}
         </div>
-
-        {/* Quick System Notif Permission Prompt Pill */}
-        {notifPermission !== 'granted' && (
-          <button
-            type="button"
-            onClick={handleEnableNotification}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer active:scale-95 shadow-2xs"
-            title="Klik untuk mengaktifkan notifikasi gelembung sistem di HP dan Laptop"
-          >
-            <BellRing className="w-3.5 h-3.5 text-amber-600 animate-bounce" />
-            <span className="hidden sm:inline">Aktifkan Notif HP</span>
-            <span className="sm:hidden">Notif HP</span>
-          </button>
-        )}
 
         {/* Notification Bell Dropdown */}
         <div className="relative" ref={notifRef}>
@@ -361,14 +353,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
 
               {/* Native System Push Notification Permission Activation Banner */}
               {notifPermission !== 'granted' && (
-                <div className="p-3 bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 border-b border-teal-100 flex items-center justify-between gap-2.5">
-                  <div className="text-[11px] text-teal-950 leading-snug">
-                    <span className="font-bold flex items-center gap-1.5 text-teal-900">
+                <div className="p-3 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2.5">
+                  <div className="text-[11px] text-slate-700 leading-snug">
+                    <span className="font-semibold flex items-center gap-1.5 text-slate-800">
                       <BellRing className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      Aktifkan Gelembung Notifikasi HP & Laptop
+                      Notifikasi Perangkat (HP & Laptop)
                     </span>
                     <span className="text-[10px] text-slate-500 block mt-0.5">
-                      Agar notifikasi muncul di bar HP saat membuka aplikasi lain.
+                      Izinkan notifikasi agar info baru langsung muncul di layar.
                     </span>
                   </div>
                   <button

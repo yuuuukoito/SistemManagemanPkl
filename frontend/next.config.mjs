@@ -68,5 +68,6 @@ const nextConfig = {
   },
 };
 
+// Reload trigger
 export default nextConfig;
 

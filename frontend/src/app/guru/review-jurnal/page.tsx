@@ -97,16 +97,9 @@ export default function GuruReviewJurnalPage() {
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#00695C] text-xs font-bold mb-2">
-              <FileCheck2 className="w-3.5 h-3.5" />
-              Monitoring & Bimbingan Harian Siswa
-            </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Review & Verifikasi Jurnal PKL
+              Review Logbook Siswa
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Evaluasi aktivitas harian yang diunggah siswa bimbingan, berikan persetujuan (approval), atau catatan revisi
-            </p>
           </div>
         </div>
 
@@ -118,7 +111,7 @@ export default function GuruReviewJurnalPage() {
               <BookOpen className="w-4 h-4 text-teal-600" />
             </div>
             <div className="text-2xl font-black text-slate-900">{totalCount}</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Semua entri logbook</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Total jurnal</p>
           </div>
 
           <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 shadow-xs">
@@ -127,7 +120,7 @@ export default function GuruReviewJurnalPage() {
               <Clock className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-2xl font-black text-amber-800 font-mono">{pendingCount}</div>
-            <p className="text-[10px] text-amber-600 mt-0.5 font-semibold">Perlu tindakan guru</p>
+            <p className="text-[10px] text-amber-600 mt-0.5 font-semibold">Perlu review</p>
           </div>
 
           <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 shadow-xs">
@@ -136,7 +129,7 @@ export default function GuruReviewJurnalPage() {
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl font-black text-emerald-800 font-mono">{approvedCount}</div>
-            <p className="text-[10px] text-emerald-600 mt-0.5 font-semibold">Validasi terkonfirmasi</p>
+            <p className="text-[10px] text-emerald-600 mt-0.5 font-semibold">Disetujui</p>
           </div>
 
           <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 shadow-xs">
@@ -145,7 +138,7 @@ export default function GuruReviewJurnalPage() {
               <AlertTriangle className="w-4 h-4 text-rose-600" />
             </div>
             <div className="text-2xl font-black text-rose-800 font-mono">{revisionCount}</div>
-            <p className="text-[10px] text-rose-600 mt-0.5 font-semibold">Menunggu siswa perbaiki</p>
+            <p className="text-[10px] text-rose-600 mt-0.5 font-semibold">Perlu perbaikan</p>
           </div>
         </div>
 

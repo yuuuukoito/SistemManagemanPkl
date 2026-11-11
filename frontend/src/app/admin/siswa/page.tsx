@@ -209,23 +209,22 @@ export default function AdminSiswaPage() {
         {/* Title & Action Buttons matching Page 31 */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Master Data Siswa PKL</h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Kelola data identitas siswa, kelas, NIS/NISN, serta status riwayat penempatan industri.
-            </p>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Data Siswa</h1>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <button
               onClick={() => setShowImportModal(true)}
-              className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Import Massal (CSV)
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>Import CSV</span>
             </button>
             <button
               onClick={handleOpenAdd}
-              className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95 whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" /> + Tambah Siswa Baru
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>+ Tambah Siswa</span>
             </button>
           </div>
         </div>
@@ -243,11 +242,11 @@ export default function AdminSiswaPage() {
             />
           </form>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-none px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
             >
               <option value="">Semua Status</option>
               <option value="AKTIF">Aktif PKL</option>
@@ -257,7 +256,7 @@ export default function AdminSiswaPage() {
             <select
               value={filterClass}
               onChange={(e) => setFilterClass(e.target.value)}
-              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-none px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
             >
               <option value="">Semua Kelas</option>
               {classOptions.map((cls) => (
@@ -270,7 +269,7 @@ export default function AdminSiswaPage() {
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-              className="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-none px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 font-bold text-slate-700 cursor-pointer"
             >
               <option value="asc">Urutkan: A - Z</option>
               <option value="desc">Urutkan: Z - A</option>
@@ -281,8 +280,8 @@ export default function AdminSiswaPage() {
         {/* Students Table matching Page 31 */}
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200">
+            <table className="w-full text-left text-xs text-slate-600 min-w-[780px]">
+              <thead className="bg-slate-50/80 text-slate-700 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-4 w-10 text-center">
                     <input

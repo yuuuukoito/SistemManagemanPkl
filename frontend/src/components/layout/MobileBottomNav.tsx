@@ -11,6 +11,11 @@ export const MobileBottomNav: React.FC = () => {
   const { user } = useAuth();
   const role = user?.role;
 
+  // Super Admin & Admin PKL do not use mobile bottom navigation (sidebar drawer provides complete access)
+  if (!user || !role || role === 'SUPER_ADMIN' || role === 'ADMIN_PKL') {
+    return null;
+  }
+
   // Configure navigation tabs per role
   let items = [
     { label: 'Beranda', href: '/siswa/dashboard', icon: Home },
@@ -31,13 +36,6 @@ export const MobileBottomNav: React.FC = () => {
       { label: 'Beranda', href: '/industri/dashboard', icon: Home },
       { label: 'Logbook', href: '/industri/jurnal', icon: BookOpen },
       { label: 'Presensi', href: '/industri/absensi', icon: CalendarCheck },
-      { label: 'Profil', href: '/profil', icon: User },
-    ];
-  } else if (role === 'SUPER_ADMIN' || role === 'ADMIN_PKL') {
-    items = [
-      { label: 'Beranda', href: '/admin/dashboard', icon: Home },
-      { label: 'Siswa', href: '/admin/siswa', icon: Users },
-      { label: 'Presensi', href: '/admin/pengaturan', icon: CalendarCheck },
       { label: 'Profil', href: '/profil', icon: User },
     ];
   }

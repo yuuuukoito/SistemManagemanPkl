@@ -62,24 +62,56 @@ export const saveAssessment = async (req, res) => {
             res.status(401).json({ success: false, message: 'Tidak terautentikasi.' });
             return;
         }
-        const { placementId, evaluatorType, feedback, details } = req.body;
-        if (!placementId || !evaluatorType || !details || !Array.isArray(details) || details.length === 0) {
+        const { placementId, evaluatorType, feedback, details, hardSkills, softSkills, notes } = req.body;
+        let evalType = evaluatorType;
+        if (!evalType) {
+            if (req.user.role === Role.COMPANY_SUPERVISOR) {
+                evalType = EvaluatorType.COMPANY;
+            }
+            else if (req.user.role === Role.TEACHER) {
+                evalType = EvaluatorType.TEACHER;
+            }
+            else {
+                evalType = EvaluatorType.COMPANY;
+            }
+        }
+        let parsedDetails = Array.isArray(details) ? details : [];
+        if (parsedDetails.length === 0 && (hardSkills || softSkills)) {
+            const hs = Array.isArray(hardSkills) ? hardSkills : [];
+            const ss = Array.isArray(softSkills) ? softSkills : [];
+            parsedDetails = [
+                ...hs.map((h) => ({
+                    aspectName: `[Hard Skill] ${h.name || h.aspectName || 'Kompetensi Teknis'}`,
+                    score: Number(h.score) || 0,
+                    weight: 1.0,
+                    notes: h.desc || h.notes || '',
+                })),
+                ...ss.map((s) => ({
+                    aspectName: `[Soft Skill] ${s.name || s.aspectName || 'Sikap Kerja'}`,
+                    score: Number(s.score) || 0,
+                    weight: 1.0,
+                    notes: s.desc || s.notes || '',
+                })),
+            ];
+        }
+        if (!placementId || !evalType || parsedDetails.length === 0) {
             res.status(400).json({ success: false, message: 'Data penilaian dan rincian aspek nilai wajib disertakan.' });
             return;
         }
         // Verify role matches evaluatorType
-        if (evaluatorType === EvaluatorType.TEACHER && req.user.role !== Role.TEACHER && req.user.role !== Role.ADMIN_PKL && req.user.role !== Role.SUPER_ADMIN) {
+        if (evalType === EvaluatorType.TEACHER && req.user.role !== Role.TEACHER && req.user.role !== Role.ADMIN_PKL && req.user.role !== Role.SUPER_ADMIN) {
             res.status(403).json({ success: false, message: 'Hanya Guru Pembimbing yang berhak mengisi penilaian sekolah.' });
             return;
         }
-        if (evaluatorType === EvaluatorType.COMPANY && req.user.role !== Role.COMPANY_SUPERVISOR && req.user.role !== Role.ADMIN_PKL && req.user.role !== Role.SUPER_ADMIN) {
+        if (evalType === EvaluatorType.COMPANY && req.user.role !== Role.COMPANY_SUPERVISOR && req.user.role !== Role.ADMIN_PKL && req.user.role !== Role.SUPER_ADMIN) {
             res.status(403).json({ success: false, message: 'Hanya Pembimbing Industri yang berhak mengisi penilaian perusahaan.' });
             return;
         }
+        const finalFeedback = feedback || notes || '';
         // Calculate final weighted score
         let totalScoreTimesWeight = 0;
         let totalWeight = 0;
-        for (const d of details) {
+        for (const d of parsedDetails) {
             const score = Number(d.score) || 0;
             const weight = Number(d.weight) || 1.0;
             totalScoreTimesWeight += score * weight;
@@ -100,7 +132,7 @@ export const saveAssessment = async (req, res) => {
             where: {
                 placementId_evaluatorType: {
                     placementId: Number(placementId),
-                    evaluatorType: evaluatorType,
+                    evaluatorType: evalType,
                 },
             },
         });
@@ -114,10 +146,10 @@ export const saveAssessment = async (req, res) => {
                     evaluatorUserId: req.user.id,
                     finalScore,
                     predicate,
-                    feedback,
+                    feedback: finalFeedback,
                     status: 'SUBMITTED',
                     details: {
-                        create: details.map((d) => ({
+                        create: parsedDetails.map((d) => ({
                             aspectName: d.aspectName,
                             score: Number(d.score) || 0,
                             weight: Number(d.weight) || 1.0,
@@ -132,14 +164,14 @@ export const saveAssessment = async (req, res) => {
             assessment = await prisma.assessment.create({
                 data: {
                     placementId: Number(placementId),
-                    evaluatorType: evaluatorType,
+                    evaluatorType: evalType,
                     evaluatorUserId: req.user.id,
                     finalScore,
                     predicate,
-                    feedback,
+                    feedback: finalFeedback,
                     status: 'SUBMITTED',
                     details: {
-                        create: details.map((d) => ({
+                        create: parsedDetails.map((d) => ({
                             aspectName: d.aspectName,
                             score: Number(d.score) || 0,
                             weight: Number(d.weight) || 1.0,

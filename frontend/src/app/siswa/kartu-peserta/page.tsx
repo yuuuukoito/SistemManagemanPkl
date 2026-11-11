@@ -60,11 +60,8 @@ export default function SiswaProfilPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Profil & Kartu Peserta PKL
+              Profil &amp; Kartu Siswa
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Informasi identitas akun siswa, penempatan mitra industri DUDI, dan kartu tanda peserta resmi.
-            </p>
           </div>
           {/* Mobile Only View Switcher */}
           <div className="flex lg:hidden items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 w-fit">
@@ -96,10 +93,10 @@ export default function SiswaProfilPage() {
                 <div className="flex items-center justify-between border-b border-teal-700/60 pb-3">
                   <div className="text-left">
                     <p className="text-[10px] font-bold text-teal-300 uppercase tracking-widest">
-                      SMK MUHAMMADIYAH PAKEM
+                      KARTU PESERTA PKL
                     </p>
                     <h3 className="text-xs font-black uppercase text-white mt-0.5">
-                      KARTU PESERTA PKL {placement?.period?.academicYear || '2025/2026'}
+                      PRAKTIK KERJA LAPANGAN {placement?.period?.academicYear || ''}
                     </h3>
                   </div>
                   <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-black text-sm text-white">
@@ -148,7 +145,7 @@ export default function SiswaProfilPage() {
                   onClick={() => window.print()}
                   className="flex-1 py-3 px-4 bg-[#00695C] hover:bg-[#004D40] text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-teal-900/20 active:scale-95"
                 >
-                  <Printer className="w-4 h-4" /> Cetak Kartu ID
+                  <Printer className="w-4 h-4" /> Cetak Kartu
                 </button>
               </div>
             </div>
@@ -176,7 +173,7 @@ export default function SiswaProfilPage() {
                   NIS: {student?.nis || '-'} • NISN: {student?.nisn || '-'} • {student?.className || '-'}
                 </p>
                 <p className="text-xs text-slate-600 font-medium mt-0.5">
-                  SMK Muhammadiyah Pakem • Jurusan {student?.major || 'Rekayasa Perangkat Lunak'}
+                  Jurusan / Kompetensi: {student?.major || 'Rekayasa Perangkat Lunak'}
                 </p>
               </div>
             </div>
@@ -286,7 +283,7 @@ export default function SiswaProfilPage() {
               className="w-full py-3.5 px-4 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98"
             >
               <LogOut className="w-4 h-4" />
-              Keluar dari Akun Siswa
+              Keluar dari Akun
             </button>
           </div>
         </div>

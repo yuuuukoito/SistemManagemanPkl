@@ -111,18 +111,15 @@ export default function IndustriDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Dashboard Mentor Industri (DUDI)
+              Dashboard DUDI
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Monitoring presensi geofence, validasi logbook aktivitas harian, dan evaluasi performa siswa magang.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <Link
               href="/industri/penilaian"
               className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95"
             >
-              <Award className="w-4 h-4" /> Evaluasi & Nilai Siswa
+              <Award className="w-4 h-4" /> Penilaian Siswa
             </Link>
           </div>
         </div>
@@ -135,17 +132,17 @@ export default function IndustriDashboardPage() {
               {loading ? '-' : totalInterns}
             </b>
             <span className="text-[11px] text-slate-500 font-medium truncate block">
-              {company?.name ? company.name : 'Binaan di DUDI'}
+              {company?.name || '-'}
             </span>
           </div>
 
           <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-xs">
-            <span className="text-[10px] font-bold text-emerald-700 block uppercase tracking-wider">Hadir Kantor</span>
+            <span className="text-[10px] font-bold text-emerald-700 block uppercase tracking-wider">Hadir Hari Ini</span>
             <b className="text-2xl font-black text-emerald-800 font-mono mt-1 block">
               {loading ? '-' : todayStats.totalHadir}
             </b>
             <span className="text-[11px] text-emerald-600 font-medium font-semibold">
-              {todayStats.terlambat > 0 ? `${todayStats.terlambat} Terlambat` : 'Tepat Waktu Hari Ini'}
+              {todayStats.totalHadir > 0 ? (todayStats.terlambat > 0 ? `${todayStats.terlambat} Terlambat` : 'Tepat Waktu') : 'Belum Ada Hadir'}
             </span>
           </div>
 
@@ -155,16 +152,16 @@ export default function IndustriDashboardPage() {
               {loading ? '-' : todayStats.totalIzinSakit}
             </b>
             <span className="text-[11px] text-amber-600 font-medium font-semibold">
-              {todayStats.sakit > 0 ? `${todayStats.sakit} Sakit, ${todayStats.izin} Izin` : 'Surat Keterangan'}
+              {todayStats.totalIzinSakit > 0 ? `${todayStats.sakit} Sakit, ${todayStats.izin} Izin` : '0 Keterangan'}
             </span>
           </div>
 
           <div className="bg-teal-50/60 border border-teal-200/80 rounded-2xl p-4 shadow-xs">
-            <span className="text-[10px] font-bold text-[#00695C] block uppercase tracking-wider">Verifikasi Jurnal</span>
+            <span className="text-[10px] font-bold text-[#00695C] block uppercase tracking-wider">Review Logbook</span>
             <b className="text-2xl font-black text-[#00695C] font-mono mt-1 block">
               {loading ? '-' : pendingReviewCount}
             </b>
-            <span className="text-[11px] text-teal-700 font-medium font-semibold">Butuh Acc Mentor</span>
+            <span className="text-[11px] text-teal-700 font-medium font-semibold">Perlu review</span>
           </div>
         </div>
 
@@ -210,13 +207,10 @@ export default function IndustriDashboardPage() {
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Kehadiran Siswa di Kantor Hari Ini</h3>
-                  <p className="text-xs text-slate-500">
-                    Monitoring kehadiran fisik siswa di {company?.name || 'area kantor DUDI'}
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900">Presensi Siswa Hari Ini</h3>
                 </div>
                 <Link href="/industri/absensi" className="text-xs font-bold text-[#00695C] hover:underline flex items-center gap-1">
-                  Semua Absensi &rarr;
+                  Lihat Semua &rarr;
                 </Link>
               </div>
 
@@ -247,7 +241,7 @@ export default function IndustriDashboardPage() {
                         <div>
                           <p className="text-xs font-bold text-slate-900">{p.student?.user?.name}</p>
                           <p className="text-[11px] text-slate-500">
-                            {p.division || 'Divisi IT'} • {p.student?.className || 'XII RPL'}
+                            {p.division ? `Divisi ${p.division}` : 'Divisi PKL'} • {p.student?.className || 'Siswa PKL'}
                           </p>
                         </div>
                       </div>
@@ -267,8 +261,7 @@ export default function IndustriDashboardPage() {
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Jurnal Perlu Acc Mentor</h3>
-                  <p className="text-xs text-slate-500">Validasi kegiatan harian siswa magang di perusahaan Anda</p>
+                  <h3 className="text-sm font-bold text-slate-900">Logbook Siswa Menunggu Review</h3>
                 </div>
                 <Link href="/industri/jurnal" className="text-xs font-bold text-[#00695C] hover:underline flex items-center gap-1">
                   Semua ({pendingReviewCount}) &rarr;
@@ -309,7 +302,7 @@ export default function IndustriDashboardPage() {
                           href="/industri/jurnal"
                           className="py-2 px-3.5 bg-[#00897B] hover:bg-[#00796B] text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Beri Validasi & Catatan
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Review Logbook
                         </Link>
                       </div>
                     </div>
@@ -320,7 +313,7 @@ export default function IndustriDashboardPage() {
 
             {/* Section 3: Shortcut Penilaian Akhir */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Evaluasi Akhir</h3>
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Penilaian Akhir</h3>
               <Link
                 href="/industri/penilaian"
                 className="w-full p-4 rounded-2xl border-2 border-teal-200 bg-teal-50/40 hover:bg-teal-50 text-[#00695C] text-xs font-bold transition flex items-center justify-between shadow-xs block"
@@ -330,8 +323,8 @@ export default function IndustriDashboardPage() {
                     <Award className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="block text-slate-900 font-bold">Input Nilai Evaluasi Industri</span>
-                    <span className="text-[11px] text-teal-700 font-semibold">Bobot 60% Nilai Kelulusan PKL</span>
+                    <span className="block text-slate-900 font-bold">Penilaian Industri</span>
+                    <span className="text-[11px] text-teal-700 font-semibold">Bobot 60% Nilai Akhir</span>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400" />

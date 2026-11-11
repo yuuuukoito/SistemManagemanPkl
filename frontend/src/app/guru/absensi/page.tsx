@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { api, getBackendBaseUrl } from '@/lib/api';
 import {
   CalendarCheck,
   Clock,
@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   Calendar,
   Building2,
+  Camera,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function GuruAbsensiPage() {
@@ -67,15 +69,12 @@ export default function GuruAbsensiPage() {
   return (
     <DashboardLayout allowedRoles={['TEACHER', 'ADMIN_PKL', 'SUPER_ADMIN']}>
       <div className="space-y-6">
-        {/* Top Header matching Page 18 */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Rekap Presensi Siswa Bimbingan
+              Presensi Siswa Bimbingan
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Pantau jam absen masuk, radius presensi kantor DUDI, toleransi keterlambatan, dan surat keterangan izin/sakit.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200/80 text-[#00695C] text-xs font-bold flex items-center gap-1.5">
@@ -84,12 +83,12 @@ export default function GuruAbsensiPage() {
           </div>
         </div>
 
-        {/* 5 Stats Cards matching Page 18 */}
+        {/* 5 Stats Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">TOTAL LOG</div>
             <div className="text-2xl font-black text-slate-900 mt-1">{summary?.total || filteredData.length || 0}</div>
-            <span className="text-[10px] text-slate-400 mt-0.5 block">Seluruh riwayat presensi</span>
+            <span className="text-[10px] text-slate-400 mt-0.5 block">Total presensi</span>
           </div>
           <div className="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200/80 shadow-xs">
             <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Tepat Waktu</div>
@@ -99,17 +98,17 @@ export default function GuruAbsensiPage() {
           <div className="bg-amber-50/60 p-4 rounded-2xl border border-amber-200/80 shadow-xs">
             <div className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Terlambat</div>
             <div className="text-2xl font-black text-amber-800 mt-1">{summary?.terlambat || 0}</div>
-            <span className="text-[10px] text-amber-600 mt-0.5 block font-semibold">Toleransi habis</span>
+            <span className="text-[10px] text-amber-600 mt-0.5 block font-semibold">Lewat toleransi</span>
           </div>
           <div className="bg-teal-50/60 p-4 rounded-2xl border border-teal-200/80 shadow-xs">
             <div className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">Izin / Sakit</div>
             <div className="text-2xl font-black text-teal-800 mt-1">{(summary?.izin || 0) + (summary?.sakit || 0)}</div>
-            <span className="text-[10px] text-teal-600 mt-0.5 block font-semibold">Ada Surat Bukti</span>
+            <span className="text-[10px] text-teal-600 mt-0.5 block font-semibold">Pengajuan izin</span>
           </div>
           <div className="bg-rose-50/60 p-4 rounded-2xl border border-rose-200/80 shadow-xs">
             <div className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">Alpa</div>
             <div className="text-2xl font-black text-rose-800 mt-1">{summary?.alpa || 0}</div>
-            <span className="text-[10px] text-rose-600 mt-0.5 block font-semibold">Tanpa Keterangan</span>
+            <span className="text-[10px] text-rose-600 mt-0.5 block font-semibold">Tidak hadir</span>
           </div>
         </div>
 
@@ -173,9 +172,9 @@ export default function GuruAbsensiPage() {
         {/* Attendance Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-xs min-w-[680px]">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-black uppercase tracking-wider text-[11px]">
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-black uppercase tracking-wider text-[11px] whitespace-nowrap">
                   <th className="py-3.5 px-5">Nama Siswa</th>
                   <th className="py-3.5 px-4">Tanggal</th>
                   <th className="py-3.5 px-4">Jam Masuk</th>
@@ -265,12 +264,20 @@ export default function GuruAbsensiPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-5 text-right">
-                          {hasSurat ? (
+                          {item.attachment ? (
                             <button
                               onClick={() => setSelectedSurat(item)}
                               className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-[#00695C] border border-teal-200/80 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
                             >
-                              <FileText className="w-3.5 h-3.5" /> Lihat Surat Sakit
+                              {isIzin ? (
+                                <>
+                                  <FileText className="w-3.5 h-3.5" /> Lihat Surat Sakit
+                                </>
+                              ) : (
+                                <>
+                                  <Camera className="w-3.5 h-3.5" /> Lihat Foto Selfie
+                                </>
+                              )}
                             </button>
                           ) : (
                             <span className="text-slate-500 text-xs font-medium">{item.notes || '-'}</span>
@@ -285,23 +292,31 @@ export default function GuruAbsensiPage() {
           </div>
         </div>
 
-        {/* Modal Surat Dokter matching Page 17 */}
+        {/* Modal Berkas / Foto Lampiran Real */}
         {selectedSurat && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center font-bold">
-                    <FileText className="w-4 h-4" />
+                    {selectedSurat.status === 'IZIN' || selectedSurat.status === 'SAKIT' ? (
+                      <FileText className="w-4 h-4" />
+                    ) : (
+                      <Camera className="w-4 h-4" />
+                    )}
                   </div>
                   <div>
-                    <h3 className="font-black text-slate-900 text-sm">Surat Keterangan Dokter</h3>
-                    <p className="text-[10px] text-slate-500">Bukti Verifikasi Izin Sakit Siswa PKL</p>
+                    <h3 className="font-black text-slate-900 text-sm">
+                      {selectedSurat.status === 'IZIN' || selectedSurat.status === 'SAKIT'
+                        ? 'Lampiran Surat Keterangan'
+                        : 'Bukti Foto Selfie Masuk'}
+                    </h3>
+                    <p className="text-[10px] text-slate-500">Bukti Verifikasi Presensi Siswa PKL</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setSelectedSurat(null)}
-                  className="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                  className="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -315,10 +330,10 @@ export default function GuruAbsensiPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Penempatan DUDI:</span>
-                  <b className="text-[#00695C]">{selectedSurat.placement?.company?.name || 'PT Telkom'}</b>
+                  <b className="text-[#00695C]">{selectedSurat.placement?.company?.name || 'Mitra Industri'}</b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Tanggal Pengajuan:</span>
+                  <span className="text-slate-500">Tanggal:</span>
                   <b className="text-slate-800">
                     {new Date(selectedSurat.date).toLocaleDateString('id-ID', {
                       weekday: 'long',
@@ -329,58 +344,59 @@ export default function GuruAbsensiPage() {
                   </b>
                 </div>
                 <div className="flex justify-between pt-1.5 border-t border-slate-200">
-                  <span className="text-slate-500">Keterangan:</span>
-                  <b className="text-slate-800">{selectedSurat.notes || 'Istirahat Sakit (Demam & Flu)'}</b>
+                  <span className="text-slate-500">Catatan / Keterangan:</span>
+                  <b className="text-slate-800">{selectedSurat.notes || '-'}</b>
                 </div>
               </div>
 
-              {/* Simulated Official Doctor Certificate Document */}
-              <div className="border border-slate-300 rounded-2xl p-4 bg-white shadow-xs space-y-3 relative overflow-hidden">
-                <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-emerald-50 rounded-full opacity-60 pointer-events-none" />
-                <div className="text-center border-b border-slate-200 pb-2">
-                  <span className="text-[10px] font-black uppercase text-slate-800 tracking-wider block">
-                    KLINIK PRATAMA SEHAT MEDIKA
-                  </span>
-                  <span className="text-[9px] text-slate-500">
-                    Jl. Kaliurang KM 14.5, Sleman, Yogyakarta • SIP: 503/124/SIP.D/2024
-                  </span>
+              {/* Real File Attachment Display */}
+              {selectedSurat.attachment ? (
+                <div className="border border-slate-200 rounded-2xl p-2 bg-slate-50 flex flex-col items-center justify-center max-h-72 overflow-hidden">
+                  {selectedSurat.attachment.toLowerCase().endsWith('.pdf') ? (
+                    <div className="p-6 text-center space-y-2">
+                      <FileText className="w-12 h-12 text-[#00695C] mx-auto" />
+                      <span className="text-xs font-bold text-slate-800 block">Dokumen Surat Keterangan (PDF)</span>
+                      <a
+                        href={`${getBackendBaseUrl()}${selectedSurat.attachment}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#00695C] text-white rounded-xl text-xs font-bold"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Buka Dokumen PDF
+                      </a>
+                    </div>
+                  ) : (
+                    <img
+                      src={`${getBackendBaseUrl()}${selectedSurat.attachment}`}
+                      alt="Lampiran Bukti Presensi"
+                      className="max-h-64 rounded-xl object-contain shadow-xs"
+                    />
+                  )}
                 </div>
-                <div className="text-center py-1">
-                  <span className="text-xs font-black text-slate-900 underline decoration-[#00695C] decoration-2">
-                    SURAT KETERANGAN SAKIT
-                  </span>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Nomor: 084/SKD/KSM/IX/2026</p>
+              ) : (
+                <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-200">
+                  Tidak ada lampiran foto/berkas diunggah.
                 </div>
-                <p className="text-[11px] text-slate-700 leading-relaxed">
-                  Menerangkan bahwa pasien atas nama <b>{selectedSurat.student?.user?.name || 'Siswa'}</b> benar dalam keadaan sakit
-                  dan memerlukan istirahat selama <b>2 (dua) hari</b> terhitung tanggal pengajuan di atas.
-                </p>
-                <div className="pt-2 flex justify-between items-end text-[10px]">
-                  <div className="text-emerald-700 font-bold flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Terverifikasi TTD Digital
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-400 block">Dokter Pemeriksa,</span>
-                    <b className="text-slate-900">dr. Anita Rahmawati</b>
-                  </div>
-                </div>
-              </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setSelectedSurat(null)}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                 >
                   Tutup
                 </button>
-                <button
-                  type="button"
-                  onClick={() => alert('Mengunduh berkas surat keterangan dokter...')}
-                  className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20"
-                >
-                  <Download className="w-3.5 h-3.5" /> Unduh Berkas
-                </button>
+                {selectedSurat.attachment && (
+                  <a
+                    href={`${getBackendBaseUrl()}${selectedSurat.attachment}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Lihat Ukuran Penuh
+                  </a>
+                )}
               </div>
             </div>
           </div>

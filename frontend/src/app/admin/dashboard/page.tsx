@@ -105,41 +105,40 @@ export default function AdminDashboardPage() {
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Top Header matching Page 29 */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Dashboard Koordinator Admin PKL
+              Dashboard
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Pantau statistik master data, aktivitas absensi harian, dan monitoring penempatan PKL secara real-time.
-            </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <button
               onClick={() => loadDashboardData(true)}
               disabled={refreshing}
-              className="p-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+              className="p-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
               title="Perbarui Data"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#00695C]' : 'text-slate-500'}`} />
             </button>
             <Link
               href="/admin/penempatan"
-              className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 whitespace-nowrap"
             >
-              <Plus className="w-3.5 h-3.5" /> Buat Penempatan
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>+ Penempatan</span>
             </Link>
             <Link
               href="/admin/laporan"
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs whitespace-nowrap"
             >
-              <FileText className="w-3.5 h-3.5 text-slate-500" /> Rekap Laporan
+              <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span>Laporan</span>
             </Link>
           </div>
         </div>
 
-        {/* 4 Stats Cards matching Real Database Counts */}
+        {/* 4 Stats Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Card 1: Total Siswa */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs hover:border-teal-300 transition">
@@ -151,9 +150,6 @@ export default function AdminDashboardPage() {
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
               {loading ? <Loader2 className="w-6 h-6 animate-spin text-teal-600 inline" /> : (overview.totalStudents ?? 0)}
-            </div>
-            <div className="flex items-center gap-1 text-[11px] text-emerald-600 mt-1.5 font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Data aktif terdata
             </div>
           </div>
 
@@ -168,9 +164,6 @@ export default function AdminDashboardPage() {
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
               {loading ? <Loader2 className="w-6 h-6 animate-spin text-teal-600 inline" /> : (overview.totalTeachers ?? 0)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1.5 font-medium">
-              Siap memonitor lapangan
-            </div>
           </div>
 
           {/* Card 3: Mitra DUDI */}
@@ -183,9 +176,6 @@ export default function AdminDashboardPage() {
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
               {loading ? <Loader2 className="w-6 h-6 animate-spin text-teal-600 inline" /> : (overview.totalCompanies ?? companies.length ?? 0)}
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1.5 font-medium">
-              Perusahaan mitra aktif
             </div>
           </div>
 
@@ -200,25 +190,22 @@ export default function AdminDashboardPage() {
             <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
               {loading ? <Loader2 className="w-6 h-6 animate-spin text-teal-600 inline" /> : (overview.activePlacements ?? 0)}
             </div>
-            <div className="flex items-center gap-1 text-[11px] text-teal-700 mt-1.5 font-bold">
-              <TrendingUp className="w-3 h-3" /> Penempatan aktif
-            </div>
           </div>
         </div>
 
         {/* Attendance Breakdown & DUDI Distribution Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Box 1: Analisis Tingkat Kehadiran PKL */}
+          {/* Box 1: Kehadiran Hari Ini */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-[#00695C]" />
-                  <h2 className="text-sm font-bold text-slate-900">Analisis Tingkat Kehadiran PKL</h2>
+                  <h2 className="text-sm font-bold text-slate-900">Kehadiran Hari Ini</h2>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#E6F4EA] text-[#00695C]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span>
-                  {disiplinPct}% Disiplin
+                  {totalAtt > 0 ? `${disiplinPct}% Disiplin` : '0% Presensi'}
                 </span>
               </div>
 
@@ -246,29 +233,31 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Geofence notice matching Page 29 */}
+            {/* Geofence notice */}
             <div className="mt-5 pt-4 border-t border-slate-100 flex items-start gap-2.5">
               <span className="w-2 h-2 rounded-full bg-teal-500 mt-1 shrink-0"></span>
               <div className="text-xs">
                 <p className="font-bold text-slate-800">
-                  Radius Geofence Presensi: 50 Meter (Aktif)
+                  Radius Presensi Aktif
                 </p>
                 <p className="text-slate-500 mt-0.5 leading-relaxed">
-                  {attendanceSummary.hadir || 0} siswa melakukan clock-in terverifikasi di dalam area radius kantor mitra DUDI.{' '}
+                  {totalAtt > 0
+                    ? `${attendanceSummary.hadir || 0} siswa terdata di dalam area kantor DUDI.`
+                    : 'Belum ada presensi siswa hari ini.'}{' '}
                   <Link href="/admin/pengaturan" className="font-bold text-[#00695C] hover:underline">
-                    Atur Geofence Presensi &rarr;
+                    Ubah Pengaturan &rarr;
                   </Link>
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Box 2: Sebaran Siswa di Mitra Industri */}
+          {/* Box 2: Kapasitas Mitra DUDI */}
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[#00695C]" />
-                <h2 className="text-sm font-bold text-slate-900">Sebaran Siswa di Mitra Industri</h2>
+                <h2 className="text-sm font-bold text-slate-900">Kapasitas Mitra DUDI</h2>
               </div>
               <span className="text-[11px] font-bold text-slate-400">Kuota Terisi</span>
             </div>
@@ -289,8 +278,8 @@ export default function AdminDashboardPage() {
               <div className="space-y-3">
                 {companies.slice(0, 7).map((c: any) => {
                   const filled = c.placements?.length || 0;
-                  const quota = c.quota || 8;
-                  const pct = Math.min(100, Math.round((filled / quota) * 100));
+                  const quota = c.quota ?? 0;
+                  const pct = quota > 0 ? Math.min(100, Math.round((filled / quota) * 100)) : 0;
                   return (
                     <div key={c.id} className="space-y-1 text-xs">
                       <div className="flex justify-between font-bold text-slate-700">

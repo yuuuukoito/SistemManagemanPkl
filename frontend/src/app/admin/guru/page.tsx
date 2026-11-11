@@ -135,28 +135,27 @@ export default function AdminGuruPage() {
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Top Header matching PantauPKL Theme */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Data Guru Pembimbing Sekolah
+              Data Guru Pembimbing
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Kelola profil guru pembimbing sekolah, alokasi siswa bimbingan di DUDI, dan monitoring jurnal magang.
-            </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <button
               onClick={() => setShowImportModal(true)}
-              className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Import CSV
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Import CSV</span>
             </button>
             <button
               onClick={handleOpenAdd}
-              className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
+              className="flex-1 sm:flex-none justify-center px-3.5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" /> + Tambah Guru Pembimbing
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>+ Tambah Guru</span>
             </button>
           </div>
         </div>
@@ -165,41 +164,32 @@ export default function AdminGuruPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">TOTAL GURU TERDAFTAR</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">TOTAL GURU</span>
               <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
                 <GraduationCap className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{totalTeachers} Guru</div>
-            <span className="text-[11px] text-slate-500 font-medium mt-1 block">
-              Guru SMK Muhammadiyah Pakem
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">GURU PEMBIMBING AKTIF</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">PEMBIMBING AKTIF</span>
               <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl font-black text-emerald-700 mt-1.5">{activeSupervisors} Aktif</div>
-            <span className="text-[11px] text-emerald-600 font-bold mt-1 block">
-              Memiliki siswa bimbingan aktif
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">TOTAL SISWA DIBIMBING</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">SISWA DIBIMBING</span>
               <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
                 <Users className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{totalStudentsGuided} Siswa</div>
-            <span className="text-[11px] text-teal-700 font-medium mt-1 block">
-              Terdistribusi ke DUDI
-            </span>
           </div>
         </div>
 
@@ -216,9 +206,9 @@ export default function AdminGuruPage() {
             />
           </form>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
             {teachers.length > 0 && (
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition">
+              <label className="flex-1 sm:flex-none flex items-center justify-center gap-2 text-xs font-bold text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition whitespace-nowrap">
                 <input
                   type="checkbox"
                   className="w-4 h-4 rounded text-[#00695C] focus:ring-[#00695C] cursor-pointer"
@@ -238,7 +228,7 @@ export default function AdminGuruPage() {
             <select
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-              className="px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-none px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
             >
               <option value="asc">Urutkan: A - Z</option>
               <option value="desc">Urutkan: Z - A</option>
@@ -275,8 +265,8 @@ export default function AdminGuruPage() {
         {/* Teachers Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 uppercase font-black text-[11px] border-b border-slate-200">
+            <table className="w-full text-left text-xs text-slate-600 min-w-[720px]">
+              <thead className="bg-slate-50 text-slate-700 uppercase font-black text-[11px] border-b border-slate-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3.5 w-10 text-center">
                     <input

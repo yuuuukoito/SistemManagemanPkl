@@ -37,11 +37,54 @@ export default function AdminPenempatanPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
 
-  // Multi-select states
+  // Multi-select and filter states
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [selectedPlacementIds, setSelectedPlacementIds] = useState<number[]>([]);
   const [studentSearchModal, setStudentSearchModal] = useState('');
+  const [modalMajorFilter, setModalMajorFilter] = useState<string>('ALL');
+  const [filterMajor, setFilterMajor] = useState<string>('ALL');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  // Helper function to extract or infer student major cleanly
+  const getStudentMajor = (s: any): string => {
+    if (!s) return 'Umum';
+    if (s.major && typeof s.major === 'string' && s.major.trim()) {
+      return s.major.trim();
+    }
+    const c = (s.className || '').toUpperCase();
+    if (c.includes('TKJ')) return 'Teknik Komputer & Jaringan';
+    if (c.includes('RPL')) return 'Rekayasa Perangkat Lunak';
+    if (c.includes('DKV')) return 'Desain Komunikasi Visual';
+    if (c.includes('TBSM')) return 'Teknik & Bisnis Sepeda Motor';
+    if (c.includes('AKL')) return 'Akuntansi Keuangan Lembaga';
+    return 'Umum';
+  };
+
+  // Distinct list of available majors from all loaded students
+  const availableMajors = Array.from(
+    new Set(students.map((s) => getStudentMajor(s)).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, 'id'));
+
+  // Students list filtered and sorted alphabetically (A-Z) for the modal
+  const filteredModalStudents = students
+    .filter((s) => {
+      const sMajor = getStudentMajor(s);
+      if (modalMajorFilter !== 'ALL' && sMajor !== modalMajorFilter) {
+        return false;
+      }
+      if (!studentSearchModal) return true;
+      const q = studentSearchModal.toLowerCase();
+      const sName = (s.user?.name || '').toLowerCase();
+      const sClass = (s.className || '').toLowerCase();
+      const sNis = (s.nis || '').toLowerCase();
+      const sMajorLow = sMajor.toLowerCase();
+      return sName.includes(q) || sClass.includes(q) || sNis.includes(q) || sMajorLow.includes(q);
+    })
+    .sort((a, b) => {
+      const nameA = (a.user?.name || '').trim().toLowerCase();
+      const nameB = (b.user?.name || '').trim().toLowerCase();
+      return nameA.localeCompare(nameB, 'id', { sensitivity: 'base' });
+    });
 
   const handleBulkDeletePlacements = async () => {
     if (selectedPlacementIds.length === 0) return;
@@ -62,7 +105,7 @@ export default function AdminPenempatanPage() {
     periodId: '',
     teacherId: '',
     companySupervisorId: '',
-    division: 'Web Application Development',
+    division: '',
     status: 'BERJALAN',
     notes: '',
   });
@@ -90,12 +133,17 @@ export default function AdminPenempatanPage() {
   }, []);
 
   const filteredPlacements = placements.filter((p) => {
+    if (filterMajor !== 'ALL') {
+      const sMajor = getStudentMajor(p.student);
+      if (sMajor !== filterMajor) return false;
+    }
     if (!search) return true;
     const q = search.toLowerCase();
     const sName = p.student?.user?.name?.toLowerCase() || '';
     const sNis = p.student?.nis?.toLowerCase() || '';
     const cName = p.company?.name?.toLowerCase() || '';
-    return sName.includes(q) || sNis.includes(q) || cName.includes(q);
+    const sMajor = getStudentMajor(p.student).toLowerCase();
+    return sName.includes(q) || sNis.includes(q) || cName.includes(q) || sMajor.includes(q);
   });
 
   const sortedPlacements = [...filteredPlacements].sort((a, b) => {
@@ -111,13 +159,14 @@ export default function AdminPenempatanPage() {
     setSelectedId(null);
     setSelectedStudentIds([]);
     setStudentSearchModal('');
+    setModalMajorFilter('ALL');
     setFormData({
       studentId: '',
       companyId: companies.length > 0 ? String(companies[0].id) : '',
       periodId: periods.length > 0 ? String(periods[0].id) : '',
       teacherId: teachers.length > 0 ? String(teachers[0].id) : '',
       companySupervisorId: '',
-      division: 'Web Application Development',
+      division: '',
       status: 'BERJALAN',
       notes: '',
     });
@@ -194,21 +243,19 @@ export default function AdminPenempatanPage() {
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6">
-        {/* Top Header matching Page 38 */}
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Penempatan Siswa PKL
+              Penempatan Siswa
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Hubungkan siswa dengan industri rekanan, tentukan guru pembimbing sekolah, dan alokasikan mentor lapangan.
-            </p>
           </div>
           <button
             onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto justify-center px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" /> + Hubungkan / Buat Penempatan
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>+ Tambah Penempatan</span>
           </button>
         </div>
 
@@ -222,9 +269,6 @@ export default function AdminPenempatanPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{totalPlacements} Siswa</div>
-            <span className="text-[11px] text-slate-500 font-medium mt-1 block">
-              Terdistribusi ke DUDI
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
@@ -235,9 +279,6 @@ export default function AdminPenempatanPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-emerald-700 mt-1.5">{activePlacements} Berjalan</div>
-            <span className="text-[11px] text-emerald-600 font-bold mt-1 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Presensi Aktif
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
@@ -248,9 +289,6 @@ export default function AdminPenempatanPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{completeMentors} Siswa</div>
-            <span className="text-[11px] text-teal-700 font-medium mt-1 block">
-              Ada Guru & Mentor
-            </span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
@@ -261,29 +299,41 @@ export default function AdminPenempatanPage() {
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900 mt-1.5">{companies.length} Perusahaan</div>
-            <span className="text-[11px] text-slate-500 font-medium mt-1 block">
-              DUDI Terverifikasi
-            </span>
           </div>
         </div>
 
-        {/* Search & Sort Bar */}
+        {/* Search, Filter & Sort Bar */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari siswa, NIS, atau perusahaan..."
-              className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] focus:bg-white transition"
-            />
+          <div className="flex flex-col sm:flex-row gap-2.5 items-center w-full sm:w-auto flex-1">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari siswa, NIS, atau perusahaan..."
+                className="w-full pl-10 pr-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] focus:bg-white transition"
+              />
+            </div>
+
+            <select
+              value={filterMajor}
+              onChange={(e) => setFilterMajor(e.target.value)}
+              className="w-full sm:w-auto px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-semibold text-slate-700 cursor-pointer"
+            >
+              <option value="ALL">Semua Jurusan</option>
+              {availableMajors.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
           </div>
 
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')}
-            className="px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
+            className="w-full sm:w-auto px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-bold text-slate-700 cursor-pointer"
           >
             <option value="asc">Urutkan Nama: A - Z</option>
             <option value="desc">Urutkan Nama: Z - A</option>
@@ -319,8 +369,8 @@ export default function AdminPenempatanPage() {
         {/* Table matching Page 38 & 39 */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 uppercase font-black text-[11px] border-b border-slate-200">
+            <table className="w-full text-left text-xs text-slate-600 min-w-[850px]">
+              <thead className="bg-slate-50 text-slate-700 uppercase font-black text-[11px] border-b border-slate-200 whitespace-nowrap">
                 <tr>
                   <th className="px-4 py-3.5 w-10 text-center">
                     <input
@@ -387,7 +437,7 @@ export default function AdminPenempatanPage() {
                             <div>
                               <div className="font-black text-slate-900">{p.student?.user?.name}</div>
                               <div className="text-[11px] text-slate-400">
-                                {p.student?.className} • NIS: {p.student?.nis}
+                                {p.student?.className} • <span className="text-teal-700 font-medium">{getStudentMajor(p.student)}</span> • NIS: {p.student?.nis}
                               </div>
                             </div>
                           </div>
@@ -492,37 +542,68 @@ export default function AdminPenempatanPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (selectedStudentIds.length === students.length) {
-                            setSelectedStudentIds([]);
+                          const visibleIds = filteredModalStudents.map((s) => s.id);
+                          const allVisibleSelected =
+                            visibleIds.length > 0 &&
+                            visibleIds.every((id) => selectedStudentIds.includes(id));
+                          if (allVisibleSelected) {
+                            setSelectedStudentIds((prev) =>
+                              prev.filter((id) => !visibleIds.includes(id))
+                            );
                           } else {
-                            setSelectedStudentIds(students.map((s) => s.id));
+                            setSelectedStudentIds((prev) =>
+                              Array.from(new Set([...prev, ...visibleIds]))
+                            );
                           }
                         }}
                         className="text-[11px] font-bold text-[#00695C] hover:underline cursor-pointer"
                       >
-                        {selectedStudentIds.length === students.length ? 'Batal Pilih Semua' : 'Pilih Semua Siswa'}
+                        {filteredModalStudents.length > 0 &&
+                        filteredModalStudents.every((s) => selectedStudentIds.includes(s.id))
+                          ? 'Batal Pilih Semua'
+                          : `Pilih Semua (${filteredModalStudents.length} Siswa)`}
                       </button>
                     </div>
 
-                    <input
-                      type="text"
-                      value={studentSearchModal}
-                      onChange={(e) => setStudentSearchModal(e.target.value)}
-                      placeholder="Cari nama siswa, NIS, atau kelas..."
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C]"
-                    />
+                    {/* Filter Pencarian & Pilihan Jurusan */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <div className="sm:col-span-7">
+                        <input
+                          type="text"
+                          value={studentSearchModal}
+                          onChange={(e) => setStudentSearchModal(e.target.value)}
+                          placeholder="Cari nama siswa, NIS, atau kelas..."
+                          className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C]"
+                        />
+                      </div>
+                      <div className="sm:col-span-5">
+                        <select
+                          value={modalMajorFilter}
+                          onChange={(e) => setModalMajorFilter(e.target.value)}
+                          className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00695C] font-semibold text-slate-700 cursor-pointer"
+                        >
+                          <option value="ALL">Semua Jurusan</option>
+                          {availableMajors.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
 
-                    <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white shadow-inner">
-                      {students
-                        .filter(
-                          (s) =>
-                            s.user.name.toLowerCase().includes(studentSearchModal.toLowerCase()) ||
-                            s.className.toLowerCase().includes(studentSearchModal.toLowerCase()) ||
-                            s.nis.includes(studentSearchModal)
-                        )
-                        .map((s) => {
+                    <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white shadow-inner">
+                      {filteredModalStudents.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-slate-400">
+                          Tidak ada siswa yang sesuai pencarian atau jurusan yang dipilih.
+                        </div>
+                      ) : (
+                        filteredModalStudents.map((s) => {
                           const isSelected = selectedStudentIds.includes(s.id);
-                          const hasActivePlacement = s.placements?.some((p: any) => p.status === 'BERJALAN');
+                          const hasActivePlacement = s.placements?.some(
+                            (p: any) => p.status === 'BERJALAN'
+                          );
+                          const majorName = getStudentMajor(s);
                           return (
                             <label
                               key={s.id}
@@ -537,25 +618,32 @@ export default function AdminPenempatanPage() {
                                   checked={isSelected}
                                   onChange={() => {
                                     setSelectedStudentIds((prev) =>
-                                      prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id]
+                                      prev.includes(s.id)
+                                        ? prev.filter((id) => id !== s.id)
+                                        : [...prev, s.id]
                                     );
                                   }}
                                 />
                                 <div>
                                   <span className="text-slate-900 font-bold block">{s.user.name}</span>
-                                  <span className="text-[10px] text-slate-400">
-                                    {s.className} • NIS: {s.nis}
-                                  </span>
+                                  <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                                    <span className="font-semibold text-slate-600">{s.className}</span>
+                                    <span>•</span>
+                                    <span className="text-teal-700 font-medium">{majorName}</span>
+                                    <span>•</span>
+                                    <span>NIS: {s.nis}</span>
+                                  </div>
                                 </div>
                               </div>
                               {hasActivePlacement && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0 ml-2">
                                   Sudah Ada PKL
                                 </span>
                               )}
                             </label>
                           );
-                        })}
+                        })
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -566,11 +654,17 @@ export default function AdminPenempatanPage() {
                       value={formData.studentId}
                       className="w-full px-3 py-2 text-xs border border-slate-200 bg-slate-100 rounded-xl text-slate-600 font-bold"
                     >
-                      {students.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.user.name} ({s.className} - NIS: {s.nis})
-                        </option>
-                      ))}
+                      {[...students]
+                        .sort((a, b) =>
+                          (a.user?.name || '').localeCompare(b.user?.name || '', 'id', {
+                            sensitivity: 'base',
+                          })
+                        )
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.user.name} ({s.className} • {getStudentMajor(s)} - NIS: {s.nis})
+                          </option>
+                        ))}
                     </select>
                   </div>
                 )}
@@ -650,7 +744,7 @@ export default function AdminPenempatanPage() {
                       value={formData.division}
                       onChange={(e) => setFormData({ ...formData, division: e.target.value })}
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
-                      placeholder="Web Development / UI Design"
+                      placeholder="Contoh: Divisi IT / Keuangan / Bengkel / Desain"
                     />
                   </div>
                   <div>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { api, getBackendBaseUrl } from '@/lib/api';
 import {
   CalendarCheck,
   Clock,
@@ -13,6 +13,10 @@ import {
   Loader2,
   MapPin,
   Building2,
+  X,
+  Camera,
+  ExternalLink,
+  Download,
 } from 'lucide-react';
 
 export default function IndustriAbsensiPage() {
@@ -21,6 +25,7 @@ export default function IndustriAbsensiPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [selectedSurat, setSelectedSurat] = useState<any | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -55,11 +60,8 @@ export default function IndustriAbsensiPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
-            Rekap Kehadiran Siswa PKL (DUDI)
+            Presensi Siswa
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Pantau jam masuk, jam pulang, dan tingkat kehadiran harian siswa magang di perusahaan Anda.
-          </p>
         </div>
 
         {/* Stats Cards */}
@@ -138,15 +140,15 @@ export default function IndustriAbsensiPage() {
         {/* Attendance Table */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-xs min-w-[680px]">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3.5 px-4">Nama Siswa Magang</th>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <th className="py-3.5 px-4">Nama Siswa</th>
                   <th className="py-3.5 px-4">Tanggal</th>
-                  <th className="py-3.5 px-4">Jam Absen Masuk</th>
-                  <th className="py-3.5 px-4">Jam Absen Pulang</th>
-                  <th className="py-3.5 px-4">Status Kehadiran</th>
-                  <th className="py-3.5 px-4">Catatan / Keterangan</th>
+                  <th className="py-3.5 px-4">Jam Masuk</th>
+                  <th className="py-3.5 px-4">Jam Pulang</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4">Keterangan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -198,8 +200,25 @@ export default function IndustriAbsensiPage() {
                             {item.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-slate-600">
-                          {item.notes || '-'}
+                        <td className="py-3.5 px-4 text-slate-600 text-right">
+                          {item.attachment ? (
+                            <button
+                              onClick={() => setSelectedSurat(item)}
+                              className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-[#00695C] border border-teal-200/80 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              {isIzin ? (
+                                <>
+                                  <FileText className="w-3.5 h-3.5" /> Surat Izin/Sakit
+                                </>
+                              ) : (
+                                <>
+                                  <Camera className="w-3.5 h-3.5" /> Foto Selfie
+                                </>
+                              )}
+                            </button>
+                          ) : (
+                            <span className="text-slate-500 text-xs">{item.notes || '-'}</span>
+                          )}
                         </td>
                       </tr>
                     );
@@ -209,6 +228,112 @@ export default function IndustriAbsensiPage() {
             </table>
           </div>
         </div>
+
+        {/* Modal Berkas / Foto Lampiran Real untuk Mentor DUDI */}
+        {selectedSurat && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center font-bold">
+                    {selectedSurat.status === 'IZIN' || selectedSurat.status === 'SAKIT' ? (
+                      <FileText className="w-4 h-4" />
+                    ) : (
+                      <Camera className="w-4 h-4" />
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="font-black text-slate-900 text-sm">
+                      {selectedSurat.status === 'IZIN' || selectedSurat.status === 'SAKIT'
+                        ? 'Lampiran Surat Keterangan'
+                        : 'Bukti Foto Selfie Masuk'}
+                    </h3>
+                    <p className="text-[10px] text-slate-500">Bukti Verifikasi Presensi Siswa Magang</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedSurat(null)}
+                  className="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Student Details Card */}
+              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/70 text-xs space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Nama Siswa:</span>
+                  <b className="text-slate-900">{selectedSurat.student?.user?.name || 'Siswa'}</b>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Tanggal:</span>
+                  <b className="text-slate-800">
+                    {new Date(selectedSurat.date).toLocaleDateString('id-ID', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </b>
+                </div>
+                <div className="flex justify-between pt-1.5 border-t border-slate-200">
+                  <span className="text-slate-500">Catatan / Keterangan:</span>
+                  <b className="text-slate-800">{selectedSurat.notes || '-'}</b>
+                </div>
+              </div>
+
+              {/* Real File Attachment Display */}
+              {selectedSurat.attachment ? (
+                <div className="border border-slate-200 rounded-2xl p-2 bg-slate-50 flex flex-col items-center justify-center max-h-72 overflow-hidden">
+                  {selectedSurat.attachment.toLowerCase().endsWith('.pdf') ? (
+                    <div className="p-6 text-center space-y-2">
+                      <FileText className="w-12 h-12 text-[#00695C] mx-auto" />
+                      <span className="text-xs font-bold text-slate-800 block">Dokumen Surat Keterangan (PDF)</span>
+                      <a
+                        href={`${getBackendBaseUrl()}${selectedSurat.attachment}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#00695C] text-white rounded-xl text-xs font-bold"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Buka Dokumen PDF
+                      </a>
+                    </div>
+                  ) : (
+                    <img
+                      src={`${getBackendBaseUrl()}${selectedSurat.attachment}`}
+                      alt="Lampiran Bukti Presensi"
+                      className="max-h-64 rounded-xl object-contain shadow-xs"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-slate-200">
+                  Tidak ada lampiran foto/berkas diunggah.
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSurat(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                >
+                  Tutup
+                </button>
+                {selectedSurat.attachment && (
+                  <a
+                    href={`${getBackendBaseUrl()}${selectedSurat.attachment}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Lihat Ukuran Penuh
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );

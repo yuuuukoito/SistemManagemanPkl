@@ -103,21 +103,18 @@ export default function GuruMonitoringPage() {
   return (
     <DashboardLayout allowedRoles={['TEACHER', 'ADMIN_PKL', 'SUPER_ADMIN']}>
       <div className="space-y-6">
-        {/* Header matching PantauPKL Guru Theme */}
+        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Catatan Monitoring Lapangan
+              Monitoring PKL (Monev)
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Dokumentasikan hasil kunjungan berkala, koordinasi dengan mentor industri, dan evaluasi adaptasi siswa.
-            </p>
           </div>
           <button
             onClick={handleOpenAdd}
             className="px-4 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 active:scale-95 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> + Tambah Catatan Monitoring
+            <Plus className="w-4 h-4" /> Catat Monitoring
           </button>
         </div>
 
@@ -125,7 +122,7 @@ export default function GuruMonitoringPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">TOTAL LOG KUNJUNGAN</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Kunjungan</span>
               <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
                 <ClipboardList className="w-4 h-4" />
               </div>
@@ -136,7 +133,7 @@ export default function GuruMonitoringPage() {
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">KONDISI NORMAL</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Normal</span>
               <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
@@ -147,18 +144,18 @@ export default function GuruMonitoringPage() {
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">PERLU REVIEW</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Perlu Perhatian</span>
               <div className="w-7 h-7 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
                 <AlertCircle className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl font-black text-amber-700 mt-1.5">{reviewCount} Siswa</div>
-            <span className="text-[11px] text-amber-600 font-bold mt-1 block">Butuh perhatian</span>
+            <span className="text-[11px] text-amber-600 font-bold mt-1 block">Butuh tindak lanjut</span>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">DUDI TERPANTAU</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">DUDI Dipantau</span>
               <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
                 <Building2 className="w-4 h-4" />
               </div>

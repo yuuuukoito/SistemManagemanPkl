@@ -7,6 +7,9 @@
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "tunnel": "node scripts/tunnel.mjs",
-    "dev:hp": "npx -y concurrently -n \"BACKEND,FRONTEND,TUNNEL\" -c \"blue,green,yellow\" \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\" \"npm run tunnel\""
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "dev:hp": "npx -y concurrently -n \"BACKEND,FRONTEND,TUNNEL\" -c \"blue,green,yellow\" \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\" \"npm run tunnel\"",
+    "start:hp": "npx -y concurrently -n \"BACKEND,FRONTEND,TUNNEL\" -c \"blue,green,yellow\" \"npm --prefix backend run start\" \"npm --prefix frontend run start\" \"npm run tunnel\"",
+    "doc:pdf": "node scripts/generate-doc-pdf.cjs"
   }
 }

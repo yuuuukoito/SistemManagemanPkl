@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getBackendBaseUrl } from '@/lib/api';
 import { ToastNotification } from '@/components/common/ToastNotification';
@@ -23,6 +23,7 @@ import {
   Upload,
   Download,
   AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 
 export default function SiswaAbsensiPage() {
@@ -36,6 +37,20 @@ export default function SiswaAbsensiPage() {
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<'presensi' | 'riwayat'>('presensi');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Live selfie camera capture state
+  const [selfieFile, setSelfieFile] = useState<File | null>(null);
+  const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  const handleSelfieChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelfieFile(file);
+      const url = URL.createObjectURL(file);
+      setSelfiePreview(url);
+    }
+  };
 
   // Simulated GPS radius (18 meters)
   const [gpsRadius, setGpsRadius] = useState<number>(18);
@@ -113,6 +128,15 @@ export default function SiswaAbsensiPage() {
   };
 
   const handleCheckIn = async () => {
+    if (!selfieFile) {
+      setMessage({
+        type: 'error',
+        text: 'Wajib mengambil foto selfie kehadiran terlebih dahulu menggunakan kamera depan.',
+      });
+      cameraInputRef.current?.click();
+      return;
+    }
+
     setSubmitting(true);
     setMessage(null);
 
@@ -138,14 +162,18 @@ export default function SiswaAbsensiPage() {
       }
     }
 
-    const res = await api.post('/attendance/check-in', {
-      latitude: lat,
-      longitude: lng,
-      notes: note,
-    });
+    const formData = new FormData();
+    formData.append('latitude', String(lat));
+    formData.append('longitude', String(lng));
+    formData.append('notes', note);
+    formData.append('attachment', selfieFile);
+
+    const res = await api.post('/attendance/check-in', formData);
 
     if (res.success) {
-      setMessage({ type: 'success', text: `Presensi masuk berhasil tercatat! Lokasi ${companyLabel} valid.` });
+      setMessage({ type: 'success', text: `Presensi masuk & foto selfie berhasil diverifikasi! Lokasi ${companyLabel} valid.` });
+      setSelfieFile(null);
+      setSelfiePreview(null);
       loadAttendanceData();
     } else {
       setMessage({ type: 'error', text: res.message || 'Gagal melakukan presensi masuk.' });
@@ -217,7 +245,7 @@ export default function SiswaAbsensiPage() {
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Presensi Harian Siswa</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Presensi Siswa</h1>
             <p className="text-xs text-slate-500 mt-0.5">{currentDate || 'Memuat tanggal hari ini...'}</p>
           </div>
           {/* Mobile Tab Toggle */}
@@ -320,7 +348,7 @@ export default function SiswaAbsensiPage() {
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Optimalisasi</span>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Persentase</span>
             <div className="flex items-baseline justify-between mt-1">
               <b className="text-2xl font-black text-slate-900 font-mono">
                 {summary?.total > 0
@@ -358,9 +386,9 @@ export default function SiswaAbsensiPage() {
             {/* Geofence Radar Card */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs relative overflow-hidden">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">Radar Radius Geofencing</span>
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">Lokasi Presensi (GPS)</span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
-                  <ShieldCheck className="w-3.5 h-3.5" /> GPS Terproteksi
+                  <ShieldCheck className="w-3.5 h-3.5" /> Radius Valid
                 </span>
               </div>
 
@@ -404,16 +432,79 @@ export default function SiswaAbsensiPage() {
                 </div>
               </div>
 
-              {/* Camera Selfie Verification Frame */}
-              <div className="mt-4 p-4 rounded-2xl border-2 border-dashed border-teal-200/90 bg-teal-50/30 flex flex-col items-center justify-center text-center">
-                <div className="w-10 h-10 rounded-full bg-teal-100 text-[#00695C] flex items-center justify-center mb-2">
-                  <Camera className="w-5 h-5" />
+              {/* Hidden Native Camera Input for Selfie */}
+              <input
+                type="file"
+                accept="image/*"
+                capture="user"
+                ref={cameraInputRef}
+                onChange={handleSelfieChange}
+                className="hidden"
+              />
+
+              {/* Camera Selfie Verification Component */}
+              {hasCheckedIn && todayAttendance?.attachment ? (
+                <div className="mt-4 p-3 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 relative">
+                    <img
+                      src={`${getBackendBaseUrl()}${todayAttendance.attachment}`}
+                      alt="Foto Bukti Kehadiran"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Foto Selfie Terverifikasi
+                    </span>
+                    <p className="text-xs font-bold text-slate-800 mt-1 truncate">Bukti Kehadiran Fisik Masuk</p>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">Tersimpan di server sekolah & DUDI</span>
+                  </div>
                 </div>
-                <span className="text-xs font-bold text-slate-800">Foto Selfie Terverifikasi Lokasi</span>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  ⓘ Kamera aktif dan mencocokkan koordinat kantor otomatis.
-                </p>
-              </div>
+              ) : selfiePreview ? (
+                <div className="mt-4 p-3.5 rounded-2xl bg-teal-50/70 border border-teal-200 shadow-xs flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border-2 border-[#00695C] shrink-0 shadow-xs">
+                      <img src={selfiePreview} alt="Selfie Preview" className="w-full h-full object-cover" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-xs font-black text-teal-900 block truncate">Foto Selfie Siap</span>
+                      <span className="text-[10px] text-teal-700 font-semibold block mt-0.5">Kamera selfie terekam</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="px-3 py-1.5 text-xs font-bold bg-white text-teal-800 border border-teal-300 rounded-xl hover:bg-teal-50 transition cursor-pointer flex items-center gap-1 shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Ambil Ulang
+                  </button>
+                </div>
+              ) : (
+                <div
+                  onClick={() => {
+                    if (!hasCheckedIn && !isLeaveToday) {
+                      cameraInputRef.current?.click();
+                    }
+                  }}
+                  className={`mt-4 p-4 rounded-2xl border-2 border-dashed transition flex flex-col items-center justify-center text-center ${
+                    hasCheckedIn || isLeaveToday
+                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                      : 'border-teal-300 hover:border-teal-500 bg-teal-50/40 hover:bg-teal-50/70 cursor-pointer group'
+                  }`}
+                >
+                  <div className="w-11 h-11 rounded-2xl bg-[#00695C] text-white flex items-center justify-center mb-2 shadow-xs group-hover:scale-105 transition">
+                    <Camera className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-black text-slate-900">
+                    {hasCheckedIn ? 'Presensi Hari Ini Selesai' : 'Ambil Foto Selfie Masuk'}
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {hasCheckedIn
+                      ? 'Kehadiran telah tercatat'
+                      : 'Wajib foto wajah langsung menggunakan kamera HP / webcam'}
+                  </p>
+                </div>
+              )}
 
               {/* Absen Masuk & Pulang Action Buttons */}
               <div className="grid grid-cols-2 gap-3 mt-4">
@@ -502,8 +593,7 @@ export default function SiswaAbsensiPage() {
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Riwayat Presensi PKL</h3>
-                  <p className="text-xs text-slate-500">Log kehadiran harian siswa di kantor DUDI</p>
+                  <h3 className="text-sm font-bold text-slate-900">Riwayat Presensi</h3>
                 </div>
                 <button
                   type="button"
@@ -595,8 +685,7 @@ export default function SiswaAbsensiPage() {
             <div className="bg-white rounded-[28px] sm:rounded-[32px] border border-slate-200 shadow-2xl max-w-lg w-full p-5 sm:p-7 space-y-4 my-6 animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Pengajuan Izin & Sakit</h3>
-                  <p className="text-[11px] text-slate-500">Formulir Ketidakhadiran Resmi Magang PKL</p>
+                  <h3 className="font-black text-slate-900 text-base sm:text-lg">Pengajuan Izin &amp; Sakit</h3>
                 </div>
                 <button
                   type="button"
@@ -762,12 +851,9 @@ export default function SiswaAbsensiPage() {
                 {/* Verifikasi Pembimbing & Guru note */}
                 <div className="p-3 rounded-2xl bg-teal-50/60 border border-teal-100 flex items-start gap-2.5 text-xs">
                   <ShieldCheck className="w-4 h-4 text-[#00897B] mt-0.5 shrink-0" />
-                  <div>
-                    <b className="text-slate-800 block">Verifikasi Pembimbing &amp; Guru</b>
-                    <span className="text-[11px] text-slate-500">
-                      Surat permohonan ketidakhadiran akan ditinjau resmi oleh Pembimbing Sekolah &amp; Mentor DUDI.
-                    </span>
-                  </div>
+                  <span className="text-[11px] text-slate-600">
+                    Pengajuan akan diverifikasi oleh Guru Pembimbing dan Pembimbing DUDI.
+                  </span>
                 </div>
 
                 {/* Submit button */}
@@ -777,7 +863,7 @@ export default function SiswaAbsensiPage() {
                   className="w-full py-3.5 px-4 bg-[#00695C] hover:bg-[#004D40] text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 active:scale-98"
                 >
                   {submitting && <Clock className="w-4 h-4 animate-spin" />}
-                  Kirim Pengajuan {leaveCategory === 'SAKIT' ? 'Sakit' : 'Izin'} &rarr;
+                  Kirim Pengajuan
                 </button>
 
                 <button
@@ -785,7 +871,7 @@ export default function SiswaAbsensiPage() {
                   onClick={() => setShowLeaveModal(false)}
                   className="w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-800 py-1"
                 >
-                  Batal dan Kembali
+                  Batal
                 </button>
               </form>
             </div>

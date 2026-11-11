@@ -40,17 +40,15 @@ const notifyAttendanceRecipients = async (studentUserId, studentName, placement,
                 link: '/siswa/absensi',
             },
         });
-        // 2. Collect recipient user IDs for supervisors and admins
+        // 2. Collect recipient user IDs: ONLY teacher & DUDI supervisor assigned to placement
         const recipientUserIds = new Set();
+        // Guru pembimbing penempatan
         if (placement?.teacherId) {
             const teacher = await prisma.teacher.findUnique({ where: { id: placement.teacherId } });
             if (teacher)
                 recipientUserIds.add(teacher.userId);
         }
-        else {
-            const teachers = await prisma.teacher.findMany({ select: { userId: true } });
-            teachers.forEach((t) => recipientUserIds.add(t.userId));
-        }
+        // Pembimbing DUDI / Perusahaan penempatan
         if (placement?.companySupervisorId) {
             const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
             if (supervisor)
@@ -63,20 +61,24 @@ const notifyAttendanceRecipients = async (studentUserId, studentName, placement,
             });
             supervisors.forEach((s) => recipientUserIds.add(s.userId));
         }
-        const admins = await prisma.user.findMany({
-            where: { role: { in: ['SUPER_ADMIN', 'ADMIN_PKL'] } },
-            select: { id: true },
-        });
-        admins.forEach((a) => recipientUserIds.add(a.id));
         // Exclude student ID from supervisor list
         recipientUserIds.delete(studentUserId);
-        const supervisorNotifs = Array.from(recipientUserIds).map((userId) => ({
-            userId,
-            title: supervisorTitle,
-            message: supervisorMessage,
-            type: 'INFO',
-            link: '/guru/kehadiran',
-        }));
+        const recipientUsers = await prisma.user.findMany({
+            where: { id: { in: Array.from(recipientUserIds) } },
+            select: { id: true, role: true },
+        });
+        const roleMap = new Map(recipientUsers.map((u) => [u.id, u.role]));
+        const supervisorNotifs = Array.from(recipientUserIds).map((userId) => {
+            const userRole = roleMap.get(userId);
+            const link = userRole === 'COMPANY_SUPERVISOR' ? '/industri/absensi' : '/guru/absensi';
+            return {
+                userId,
+                title: supervisorTitle,
+                message: supervisorMessage,
+                type: 'INFO',
+                link,
+            };
+        });
         if (supervisorNotifs.length > 0) {
             await prisma.notification.createMany({
                 data: supervisorNotifs,
@@ -128,7 +130,19 @@ export const getTodayAttendance = async (req, res) => {
             return;
         }
         const attendance = await getTodayAttendanceRecord(req.user.studentId);
-        res.json({ success: true, data: attendance });
+        const placement = await getStudentPlacement(req.user.studentId);
+        res.json({
+            success: true,
+            data: attendance,
+            placement: placement
+                ? {
+                    id: placement.id,
+                    companyName: placement.company.name,
+                    companyAddress: placement.company.address,
+                    division: placement.division,
+                }
+                : null,
+        });
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal mengambil status kehadiran hari ini.', error: error.message });
@@ -142,6 +156,8 @@ export const checkIn = async (req, res) => {
             return;
         }
         const { latitude, longitude, notes } = req.body;
+        const file = req.file;
+        const attachmentPath = file ? `/uploads/${file.filename}` : undefined;
         const placement = await getStudentPlacement(req.user.studentId);
         if (!placement) {
             res.status(400).json({ success: false, message: 'Anda belum memiliki penempatan PKL aktif.' });
@@ -180,6 +196,7 @@ export const checkIn = async (req, res) => {
                     checkInTime: now,
                     status,
                     notes: notes || existing.notes || 'Absen Masuk Web PKL',
+                    attachment: attachmentPath || existing.attachment,
                     latitude: latitude ? parseFloat(latitude) : existing.latitude,
                     longitude: longitude ? parseFloat(longitude) : existing.longitude,
                 },
@@ -194,6 +211,7 @@ export const checkIn = async (req, res) => {
                     checkInTime: now,
                     status,
                     notes: notes || 'Absen Masuk Web PKL',
+                    attachment: attachmentPath || null,
                     latitude: latitude ? parseFloat(latitude) : null,
                     longitude: longitude ? parseFloat(longitude) : null,
                 },

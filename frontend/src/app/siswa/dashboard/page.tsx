@@ -61,11 +61,8 @@ export default function SiswaDashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Dashboard Siswa PKL
+              Dashboard Siswa
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Pantau jadwal presensi, status logbook harian, dan informasi penempatan industri Anda.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200/80 text-[#00695C] text-xs font-bold flex items-center gap-1.5">
@@ -93,7 +90,7 @@ export default function SiswaDashboardPage() {
                       </span>
                     </div>
                     <p className="text-xs text-teal-100 font-medium mt-0.5">
-                      SMK Muhammadiyah Pakem • {stats?.student?.className || placement?.student?.className || 'Peserta PKL'}
+                      {stats?.student?.className || placement?.student?.className || 'Peserta PKL'}
                     </p>
                     <p className="text-xs text-teal-300 font-semibold flex items-center gap-1.5 mt-1">
                       <Building2 className="w-3.5 h-3.5" />
@@ -121,16 +118,18 @@ export default function SiswaDashboardPage() {
                       <span className="font-semibold text-teal-200">Presensi Hari Ini:</span>
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                        {todayAttendance?.status === 'HADIR' ? 'Hadir Masuk' : 'Belum Absen Masuk'}
+                        {todayAttendance?.status === 'HADIR' ? 'Hadir Masuk' : todayAttendance?.status === 'TERLAMBAT' ? 'Terlambat' : todayAttendance?.status === 'IZIN' ? 'Izin' : todayAttendance?.status === 'SAKIT' ? 'Sakit' : 'Belum Absen Masuk'}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-teal-200 mt-2">
                       <MapPin className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-                      <span className="truncate">{placement?.company?.address || 'Area DUDI Terdaftar'}</span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-900/60 text-teal-300 border border-teal-700/60 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                        Radius: 50m
-                      </span>
+                      <span className="truncate">{placement?.company?.address || 'Belum ada lokasi kantor penempatan'}</span>
+                      {placement?.company && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-900/60 text-teal-300 border border-teal-700/60 shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                          Radius: {placement?.company?.radiusMeters || 50}m
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -159,7 +158,6 @@ export default function SiswaDashboardPage() {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs sm:text-sm font-bold text-slate-800">Menu & Aksi Cepat</h3>
-                <span className="text-xs text-slate-400">Pintasan Fitur Siswa</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {/* 1. Tulis Jurnal */}
@@ -171,7 +169,7 @@ export default function SiswaDashboardPage() {
                     <FileEdit className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold text-slate-800">Tulis Jurnal</span>
-                  <span className="text-[10px] text-slate-400 mt-0.5">Catat Logbook Hari Ini</span>
+                  <span className="text-[10px] text-slate-400 mt-0.5">Isi logbook</span>
                 </Link>
 
                 {/* 2. Izin / Sakit */}
@@ -183,7 +181,7 @@ export default function SiswaDashboardPage() {
                     <PlusCircle className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold text-slate-800">Izin / Sakit</span>
-                  <span className="text-[10px] text-slate-400 mt-0.5">Upload Bukti Surat</span>
+                  <span className="text-[10px] text-slate-400 mt-0.5">Pengajuan izin</span>
                 </Link>
 
                 {/* 3. Rekap Absen */}
@@ -195,7 +193,7 @@ export default function SiswaDashboardPage() {
                     <CalendarCheck className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold text-slate-800">Rekap Absen</span>
-                  <span className="text-[10px] text-slate-400 mt-0.5">Riwayat Presensi PKL</span>
+                  <span className="text-[10px] text-slate-400 mt-0.5">Riwayat presensi</span>
                 </Link>
 
                 {/* 4. Cetak Kartu */}
@@ -207,7 +205,7 @@ export default function SiswaDashboardPage() {
                     <FileText className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold text-slate-800">Kartu PKL</span>
-                  <span className="text-[10px] text-slate-400 mt-0.5">Lihat & Cetak Kartu</span>
+                  <span className="text-[10px] text-slate-400 mt-0.5">Unduh / cetak</span>
                 </Link>
               </div>
             </div>
@@ -217,7 +215,6 @@ export default function SiswaDashboardPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Jurnal & Logbook Terbaru</h3>
-                  <p className="text-xs text-slate-500">Catatan aktivitas magang yang terakhir diunggah</p>
                 </div>
                 {lastJournal ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
@@ -254,13 +251,12 @@ export default function SiswaDashboardPage() {
               ) : (
                 <div className="py-8 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-2xl">
                   <FileText className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="font-semibold text-slate-600">Belum ada catatan aktivitas jurnal hari ini.</p>
-                  <p className="text-slate-400 mt-0.5">Tuliskan kegiatan pekerjaan dan kompetensi yang dipelajari.</p>
+                  <p className="font-semibold text-slate-600">Belum ada logbook hari ini.</p>
                   <Link
                     href="/siswa/jurnal"
                     className="mt-3 px-4 py-2 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm"
                   >
-                    <PlusCircle className="w-3.5 h-3.5" /> Tulis Jurnal Harian Sekarang
+                    <PlusCircle className="w-3.5 h-3.5" /> Tulis Jurnal
                   </Link>
                 </div>
               )}
@@ -272,7 +268,7 @@ export default function SiswaDashboardPage() {
             {/* Progres Masa PKL Card */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">Progres Masa PKL</span>
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">Kehadiran PKL</span>
                 <span className="text-[11px] font-bold text-[#00695C] bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-100">
                   {placement ? 'PKL Aktif' : 'Menunggu Penempatan'}
                 </span>
@@ -292,7 +288,7 @@ export default function SiswaDashboardPage() {
               <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
                 <div
                   className="bg-gradient-to-r from-teal-500 to-[#00695C] h-full rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, Math.max(10, attendanceStats.hadir * 2))}%` }}
+                  style={{ width: `${attendanceStats.hadir > 0 ? Math.min(100, Math.round((attendanceStats.hadir / 90) * 100)) : 0}%` }}
                 ></div>
               </div>
 
@@ -319,12 +315,12 @@ export default function SiswaDashboardPage() {
             {/* Informasi Tempat Magang & Pembimbing Card */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Informasi Penempatan Magang
+                Informasi Penempatan
               </h3>
 
               <div className="space-y-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 block">MITRA INDUSTRI (DUDI)</span>
+                  <span className="text-[10px] font-bold text-slate-400 block">PERUSAHAAN (DUDI)</span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">
                     {placement?.company?.name || 'Belum Ditempatkan'}
                   </span>
@@ -334,22 +330,24 @@ export default function SiswaDashboardPage() {
                 </div>
 
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 block">GURU PEMBIMBING SEKOLAH</span>
+                  <span className="text-[10px] font-bold text-slate-400 block">GURU PEMBIMBING</span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">
                     {placement?.teacher?.user?.name || 'Belum Ditugaskan'}
                   </span>
-                  <span className="text-[11px] text-teal-700 font-semibold block mt-0.5">
-                    SMK Muhammadiyah Pakem
-                  </span>
+                  {placement?.teacher?.nip && (
+                    <span className="text-[11px] text-teal-700 font-semibold block mt-0.5">
+                      NIP: {placement.teacher.nip}
+                    </span>
+                  )}
                 </div>
 
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-400 block">MENTOR / SUPERVISOR INDUSTRI</span>
+                  <span className="text-[10px] font-bold text-slate-400 block">PEMBIMBING DUDI</span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">
                     {placement?.companySupervisor?.user?.name || placement?.company?.picName || 'Belum Ditugaskan'}
                   </span>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
-                    {placement?.division || 'Divisi Penempatan PKL'}
+                    {placement?.division || '-'}
                   </span>
                 </div>
               </div>
