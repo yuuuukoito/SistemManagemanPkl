@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getBackendBaseUrl } from '@/lib/api';
+import { compressImageClient } from '@/lib/imageCompressor';
 import { ToastNotification } from '@/components/common/ToastNotification';
 import {
   Clock,
@@ -43,11 +44,12 @@ export default function SiswaAbsensiPage() {
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  const handleSelfieChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelfieChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setSelfieFile(file);
-      const url = URL.createObjectURL(file);
+      const compressed = await compressImageClient(file);
+      setSelfieFile(compressed);
+      const url = URL.createObjectURL(compressed);
       setSelfiePreview(url);
     }
   };
@@ -213,7 +215,8 @@ export default function SiswaAbsensiPage() {
       formData.append('status', leaveCategory);
       formData.append('notes', leaveReason.trim());
       if (leaveFile) {
-        formData.append('attachment', leaveFile);
+        const compressedLeaveFile = await compressImageClient(leaveFile);
+        formData.append('attachment', compressedLeaveFile);
       }
 
       const res = await api.post('/attendance/leave', formData);

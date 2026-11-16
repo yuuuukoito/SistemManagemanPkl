@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getBackendBaseUrl } from '@/lib/api';
+import { compressImageClient } from '@/lib/imageCompressor';
 import { ToastNotification } from '@/components/common/ToastNotification';
 import {
   Plus,
@@ -179,15 +180,17 @@ export default function SiswaJurnalPage() {
     setShowModal(true);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const newFiles = Array.from(e.target.files);
+      const rawFiles = Array.from(e.target.files);
       const totalAllowed = 5 - (existingAttachments.length + selectedFiles.length);
       if (totalAllowed <= 0) {
         setMessage({ type: 'error', text: 'Maksimal lampiran adalah 5 file.' });
         return;
       }
-      setSelectedFiles((prev) => [...prev, ...newFiles.slice(0, totalAllowed)]);
+      const filesToProcess = rawFiles.slice(0, totalAllowed);
+      const compressedFiles = await Promise.all(filesToProcess.map((f) => compressImageClient(f)));
+      setSelectedFiles((prev) => [...prev, ...compressedFiles]);
     }
   };
 

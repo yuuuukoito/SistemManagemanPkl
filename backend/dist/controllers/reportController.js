@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import ExcelJS from 'exceljs';
 import prisma from '../config/prisma.js';
 import { EvaluatorType } from '@prisma/client';
 export const getRecapData = async (req, res) => {
@@ -221,5 +222,311 @@ export const generateStudentPdfReport = async (req, res) => {
     }
     catch (error) {
         res.status(500).json({ success: false, message: 'Gagal men-generate PDF laporan.', error: error.message });
+    }
+};
+/**
+ * Ekspor Rekapitulasi Lengkap Laporan PKL ke Berkas Microsoft Excel (.xlsx)
+ * Menyediakan 2 lembar kerja profesional:
+ * 1. "Rekap Nilai PKL" (Nilai Guru 40%, Industri 60%, Nilai Akhir, Predikat, Kelulusan)
+ * 2. "Rekap Presensi & Jurnal" (Hadir, Sakit, Izin, Alpa, % Kehadiran, Total Jurnal Disetujui)
+ */
+export const exportRecapExcel = async (req, res) => {
+    try {
+        const { periodId } = req.query;
+        const where = {};
+        if (periodId)
+            where.periodId = Number(periodId);
+        const placements = await prisma.placement.findMany({
+            where,
+            include: {
+                student: { include: { user: true } },
+                company: true,
+                teacher: { include: { user: true } },
+                companySupervisor: { include: { user: true } },
+                period: true,
+                attendance: true,
+                journals: true,
+                assessments: { include: { details: true } },
+            },
+            orderBy: {
+                student: {
+                    user: {
+                        name: 'asc',
+                    },
+                },
+            },
+        });
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'PantauPKL System';
+        workbook.created = new Date();
+        // ==========================================
+        // LEMBAR 1: REKAPITULASI NILAI AKHIR PKL
+        // ==========================================
+        const sheetNilai = workbook.addWorksheet('Rekap Nilai PKL', {
+            views: [{ showGridLines: true }],
+        });
+        // Judul & Subjudul
+        sheetNilai.mergeCells('A1:N1');
+        const titleCell = sheetNilai.getCell('A1');
+        titleCell.value = 'REKAPITULASI LAPORAN & NILAI AKHIR PRAKTIK KERJA LAPANGAN (PKL)';
+        titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FF064E3B' } };
+        titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        sheetNilai.getRow(1).height = 28;
+        sheetNilai.mergeCells('A2:N2');
+        const subCell = sheetNilai.getCell('A2');
+        subCell.value = `Dicetak otomatis oleh Sistem Manajemen PantauPKL • Tanggal: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+        subCell.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF475569' } };
+        subCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        sheetNilai.getRow(2).height = 20;
+        sheetNilai.addRow([]); // Baris kosong pemisah
+        // Header Tabel
+        const headerRowNilai = sheetNilai.addRow([
+            'No',
+            'NIS',
+            'Nama Siswa',
+            'Kelas',
+            'Jurusan',
+            'Mitra Perusahaan (DUDI)',
+            'Divisi',
+            'Pembimbing Sekolah',
+            'Mentor Industri',
+            'Nilai Guru (40%)',
+            'Nilai Industri (60%)',
+            'Nilai Akhir',
+            'Predikat',
+            'Keterangan',
+        ]);
+        headerRowNilai.height = 26;
+        headerRowNilai.eachCell((cell) => {
+            cell.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: 'FF064E3B' },
+            };
+            cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            cell.border = {
+                top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                bottom: { style: 'medium', color: { argb: 'FF042F2C' } },
+                right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            };
+        });
+        // Isi Baris Data
+        placements.forEach((p, idx) => {
+            const teacherAss = p.assessments.find((a) => a.evaluatorType === EvaluatorType.TEACHER);
+            const companyAss = p.assessments.find((a) => a.evaluatorType === EvaluatorType.COMPANY);
+            let finalScore = 0;
+            let predicate = '-';
+            let statusText = 'Belum Dinilai';
+            if (teacherAss && companyAss) {
+                finalScore = Number((teacherAss.finalScore * 0.4 + companyAss.finalScore * 0.6).toFixed(2));
+                if (finalScore >= 90)
+                    predicate = 'A';
+                else if (finalScore >= 80)
+                    predicate = 'B';
+                else if (finalScore >= 70)
+                    predicate = 'C';
+                else if (finalScore > 0)
+                    predicate = 'D';
+                statusText = finalScore >= 70 ? 'LULUS (KOMPETEN)' : 'PERLU EVALUASI';
+            }
+            else if (!teacherAss && !companyAss) {
+                statusText = 'Belum Ada Nilai';
+            }
+            else if (!teacherAss) {
+                statusText = 'Menunggu Nilai Guru';
+            }
+            else {
+                statusText = 'Menunggu Nilai Industri';
+            }
+            const row = sheetNilai.addRow([
+                idx + 1,
+                p.student.nis,
+                p.student.user.name,
+                p.student.className,
+                p.student.major,
+                p.company.name,
+                p.division || '-',
+                p.teacher?.user.name || '-',
+                p.companySupervisor?.user.name || '-',
+                teacherAss ? Number(teacherAss.finalScore.toFixed(1)) : '-',
+                companyAss ? Number(companyAss.finalScore.toFixed(1)) : '-',
+                finalScore > 0 ? Number(finalScore.toFixed(1)) : '-',
+                predicate,
+                statusText,
+            ]);
+            row.height = 22;
+            const isEven = idx % 2 === 1;
+            row.eachCell((cell, colNumber) => {
+                cell.font = { name: 'Arial', size: 9 };
+                if (isEven) {
+                    cell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: 'FFF8FAFC' },
+                    };
+                }
+                cell.border = {
+                    top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                    left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                    bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                    right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                };
+                if ([1, 2, 4, 10, 11, 12, 13].includes(colNumber)) {
+                    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                }
+                else {
+                    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                }
+                if ([12, 13].includes(colNumber)) {
+                    cell.font = { name: 'Arial', size: 9, bold: true };
+                }
+            });
+        });
+        sheetNilai.columns = [
+            { width: 6 },
+            { width: 14 },
+            { width: 26 },
+            { width: 12 },
+            { width: 22 },
+            { width: 28 },
+            { width: 18 },
+            { width: 24 },
+            { width: 24 },
+            { width: 16 },
+            { width: 16 },
+            { width: 14 },
+            { width: 10 },
+            { width: 22 },
+        ];
+        // ==========================================
+        // LEMBAR 2: REKAPITULASI PRESENSI & JURNAL
+        // ==========================================
+        const sheetPresensi = workbook.addWorksheet('Rekap Presensi & Jurnal', {
+            views: [{ showGridLines: true }],
+        });
+        sheetPresensi.mergeCells('A1:N1');
+        const titlePres = sheetPresensi.getCell('A1');
+        titlePres.value = 'REKAPITULASI KEHADIRAN & LOGBOOK JURNAL SISWA PKL';
+        titlePres.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FF00695C' } };
+        titlePres.alignment = { vertical: 'middle', horizontal: 'center' };
+        sheetPresensi.getRow(1).height = 28;
+        sheetPresensi.mergeCells('A2:N2');
+        const subPres = sheetPresensi.getCell('A2');
+        subPres.value = `Dicetak otomatis oleh Sistem Manajemen PantauPKL • Tanggal: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+        subPres.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF475569' } };
+        subPres.alignment = { vertical: 'middle', horizontal: 'center' };
+        sheetPresensi.getRow(2).height = 20;
+        sheetPresensi.addRow([]);
+        const headerRowPresensi = sheetPresensi.addRow([
+            'No',
+            'NIS',
+            'Nama Siswa',
+            'Kelas',
+            'Jurusan',
+            'Mitra Perusahaan (DUDI)',
+            'Hadir Tepat Waktu',
+            'Terlambat',
+            'Izin',
+            'Sakit',
+            'Alpa',
+            'Total Hari Presensi',
+            'Kehadiran (%)',
+            'Jurnal Disetujui',
+        ]);
+        headerRowPresensi.height = 26;
+        headerRowPresensi.eachCell((cell) => {
+            cell.fill = {
+                type: 'pattern',
+                pattern: 'solid',
+                fgColor: { argb: 'FF00695C' },
+            };
+            cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            cell.border = {
+                top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                bottom: { style: 'medium', color: { argb: 'FF004D40' } },
+                right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            };
+        });
+        placements.forEach((p, idx) => {
+            const totalAtt = p.attendance.length;
+            const hadir = p.attendance.filter((a) => a.status === 'HADIR').length;
+            const terlambat = p.attendance.filter((a) => a.status === 'TERLAMBAT').length;
+            const izin = p.attendance.filter((a) => a.status === 'IZIN').length;
+            const sakit = p.attendance.filter((a) => a.status === 'SAKIT').length;
+            const alpa = p.attendance.filter((a) => a.status === 'ALPA').length;
+            const rate = totalAtt > 0 ? `${Math.round(((hadir + terlambat) / totalAtt) * 100)}%` : '0%';
+            const approvedJournals = p.journals.filter((j) => j.status === 'DISETUJUI').length;
+            const row = sheetPresensi.addRow([
+                idx + 1,
+                p.student.nis,
+                p.student.user.name,
+                p.student.className,
+                p.student.major,
+                p.company.name,
+                hadir,
+                terlambat,
+                izin,
+                sakit,
+                alpa,
+                totalAtt,
+                rate,
+                `${approvedJournals} / ${p.journals.length} Disetujui`,
+            ]);
+            row.height = 22;
+            const isEven = idx % 2 === 1;
+            row.eachCell((cell, colNumber) => {
+                cell.font = { name: 'Arial', size: 9 };
+                if (isEven) {
+                    cell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: 'FFF8FAFC' },
+                    };
+                }
+                cell.border = {
+                    top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                    left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                    bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                    right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                };
+                if ([1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14].includes(colNumber)) {
+                    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                }
+                else {
+                    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                }
+                if (colNumber === 13) {
+                    cell.font = { name: 'Arial', size: 9, bold: true };
+                }
+            });
+        });
+        sheetPresensi.columns = [
+            { width: 6 },
+            { width: 14 },
+            { width: 26 },
+            { width: 12 },
+            { width: 22 },
+            { width: 28 },
+            { width: 16 },
+            { width: 12 },
+            { width: 10 },
+            { width: 10 },
+            { width: 10 },
+            { width: 18 },
+            { width: 16 },
+            { width: 24 },
+        ];
+        const todayStr = new Date().toISOString().slice(0, 10);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="Rekap_Lengkap_PKL_${todayStr}.xlsx"`);
+        await workbook.xlsx.write(res);
+        res.end();
+    }
+    catch (error) {
+        res.status(500).json({ success: false, message: 'Gagal men-generate file Excel laporan.', error: error.message });
     }
 };

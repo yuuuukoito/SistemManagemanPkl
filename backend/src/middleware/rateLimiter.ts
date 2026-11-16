@@ -32,3 +32,4 @@ export const apiGeneralLimiter = rateLimit({
     message: 'Lalu lintas permintaan ke server terlalu padat. Silakan tunggu beberapa saat.',
   },
 });
+

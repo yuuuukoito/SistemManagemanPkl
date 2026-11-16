@@ -156,6 +156,16 @@ export default function AdminLaporanPage() {
     window.open(`${apiUrl}/reports/pdf/${placementId}${token ? `?token=${token}` : ''}`, '_blank');
   };
 
+  const handleExportExcel = () => {
+    if (recapData.length === 0) {
+      alert('Tidak ada data rekapitulasi untuk diekspor.');
+      return;
+    }
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
+    const apiUrl = getApiBaseUrl();
+    window.open(`${apiUrl}/reports/excel${token ? `?token=${token}` : ''}`, '_blank');
+  };
+
   const handleExportCsv = () => {
     if (recapData.length === 0) {
       alert('Tidak ada data rekapitulasi untuk diekspor.');
@@ -219,12 +229,20 @@ export default function AdminLaporanPage() {
               Laporan Nilai PKL
             </h1>
           </div>
-          <div className="flex items-center gap-2.5 no-print">
+          <div className="flex items-center gap-2.5 no-print flex-wrap">
+            <button
+              onClick={handleExportExcel}
+              className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
+              title="Unduh seluruh rekap nilai dan presensi ke Microsoft Excel (.xlsx)"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Ekspor Excel (.xlsx)
+            </button>
             <button
               onClick={handleExportCsv}
-              className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
+              className="px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
+              title="Unduh format teks CSV"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-300" /> Ekspor CSV
+              <Download className="w-3.5 h-3.5 text-slate-500" /> CSV
             </button>
             <button
               onClick={() => window.print()}
