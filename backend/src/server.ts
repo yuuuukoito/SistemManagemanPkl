@@ -1,9 +1,11 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 
+import { apiGeneralLimiter } from './middleware/rateLimiter.js';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
@@ -30,6 +32,14 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
+// Security Headers with Helmet
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
 // Middleware
 app.use(cors({
   origin: true, // Allow request origin dynamically (supports localhost, 127.0.0.1, and Network IPs like 192.168.x.x)
@@ -38,6 +48,9 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Apply General Rate Limiter to protect all /api routes
+app.use('/api', apiGeneralLimiter);
 
 // Serve uploaded static files
 app.use('/uploads', express.static(uploadDir));
