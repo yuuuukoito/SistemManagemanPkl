@@ -68,17 +68,17 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#042f2c] flex flex-col items-center justify-center p-4 sm:p-6 relative select-none">
+    <div className="min-h-screen min-h-dvh bg-[#042f2c] flex flex-col justify-center items-center py-8 sm:py-12 px-4 sm:px-6 relative overflow-y-auto select-none">
       {/* Subtle background ambient lights */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-teal-500/15 via-emerald-600/5 to-transparent blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-20 right-0 w-72 h-72 bg-teal-700/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[550px] h-[300px] bg-gradient-to-b from-teal-500/15 via-emerald-600/5 to-transparent blur-3xl pointer-events-none"></div>
+      <div className="absolute -bottom-20 right-0 w-60 sm:w-72 h-60 sm:h-72 bg-teal-700/10 rounded-full blur-3xl pointer-events-none"></div>
 
       {/* Main Login Wrapper */}
-      <div className="w-full max-w-[420px] relative z-10">
+      <div className="w-full max-w-[390px] sm:max-w-[420px] relative z-10 my-auto">
         {/* Brand Header */}
-        <div className="flex flex-col items-center text-center mb-6">
+        <div className="flex flex-col items-center text-center mb-5 sm:mb-6">
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-emerald-950/40 mb-3"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-white text-xl sm:text-2xl font-black shadow-lg shadow-emerald-950/40 mb-2.5 sm:mb-3"
             style={{
               background: 'linear-gradient(135deg, #10B981 0%, #0D9488 50%, #00695C 100%)',
               border: '1.5px solid rgba(255, 255, 255, 0.2)',
@@ -88,20 +88,20 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
               P<span className="w-1.5 h-1.5 rounded-full bg-white ml-0.5 mb-0.5 inline-block"></span>
             </span>
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white leading-tight">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
             Pantau<span className="text-teal-400">PKL</span>
           </h1>
         </div>
 
         {/* Card Form */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-teal-900/20">
-          <div className="mb-6">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Masuk</h2>
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 md:p-8 shadow-2xl border border-teal-900/20">
+          <div className="mb-5 sm:mb-6">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Masuk</h2>
           </div>
 
           {/* Error Message */}
           {errorMessage && (
-            <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-150">
+            <div className="mb-4 sm:mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-150">
               <div className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></div>
               <span>{errorMessage}</span>
             </div>
@@ -123,7 +123,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="Masukkan NISN atau username"
-                  className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
+                  className="w-full pl-10 pr-4 py-3 sm:py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
                 />
               </div>
             </div>
@@ -137,7 +137,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(true)}
-                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline transition cursor-pointer"
+                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline transition p-1 -mr-1 cursor-pointer"
                 >
                   Lupa sandi?
                 </button>
@@ -152,12 +152,13 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan kata sandi"
-                  className="w-full pl-10 pr-11 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
+                  className="w-full pl-10 pr-11 py-3 sm:py-2.5 text-base sm:text-sm border border-slate-200 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -166,7 +167,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
 
             {/* Remember Me Checkbox */}
             <div className="flex items-center justify-between pt-0.5">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+              <label className="flex items-center gap-2 cursor-pointer select-none py-1">
                 <input
                   type="checkbox"
                   checked={rememberMe}
@@ -181,7 +182,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white transition flex items-center justify-center gap-2 shadow-md shadow-teal-950/20 active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full min-h-[46px] py-3 sm:py-2.5 px-4 rounded-xl text-sm font-bold text-white transition flex items-center justify-center gap-2 shadow-md shadow-teal-950/20 active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
               style={{
                 background: 'linear-gradient(135deg, #00897B 0%, #00695C 100%)',
               }}
@@ -199,12 +200,12 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
         </div>
 
         {/* Minimalist Bottom Help Link */}
-        <div className="mt-5 text-center text-xs text-teal-100/60">
+        <div className="mt-4 sm:mt-5 text-center text-xs text-teal-100/60 pb-2">
           Kendala login?{' '}
           <button
             type="button"
             onClick={() => setShowForgotModal(true)}
-            className="font-bold text-teal-300 hover:text-teal-200 hover:underline cursor-pointer"
+            className="font-bold text-teal-300 hover:text-teal-200 hover:underline p-1 cursor-pointer"
           >
             Hubungi Admin
           </button>
@@ -213,11 +214,11 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
 
       {/* Modal Bantuan Lupa Sandi */}
       {showForgotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-slate-800 relative space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 sm:p-6 text-slate-800 relative space-y-4 my-auto">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] border border-teal-200/60 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] border border-teal-200/60 flex items-center justify-center shrink-0">
                   <Phone className="w-5 h-5" />
                 </div>
                 <div>
@@ -228,7 +229,8 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
               <button
                 type="button"
                 onClick={() => setShowForgotModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1.5 cursor-pointer -mr-1 -mt-1"
+                aria-label="Tutup modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -238,7 +240,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
               Jika lupa kata sandi atau akun bermasalah, silakan hubungi <b>Admin PKL Sekolah</b> melalui WhatsApp:
             </p>
 
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-600">Nomor WhatsApp:</span>
               <span className="font-mono font-bold text-[#00695C] text-sm">{adminPhone}</span>
             </div>
@@ -248,7 +250,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
                 href={getWaLink('Halo Admin PKL, saya mengalami kendala login akun PantauPKL. Mohon bantuan reset kata sandi. Terima kasih.')}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 shadow-sm cursor-pointer hover:opacity-95"
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 shadow-sm cursor-pointer hover:opacity-95"
                 style={{
                   background: 'linear-gradient(135deg, #00695C 0%, #004D40 100%)',
                 }}
@@ -258,7 +260,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
               <button
                 type="button"
                 onClick={() => setShowForgotModal(false)}
-                className="w-full py-2 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                className="w-full min-h-[40px] py-2 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
               >
                 Tutup
               </button>
