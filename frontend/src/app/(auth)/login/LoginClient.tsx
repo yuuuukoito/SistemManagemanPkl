@@ -68,237 +68,204 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#042f2c] flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-hidden select-none">
-      {/* Ambient background glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-gradient-to-b from-teal-500/20 via-emerald-600/10 to-transparent blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-20 right-0 w-80 h-80 bg-teal-700/15 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="min-h-screen bg-[#042f2c] flex flex-col items-center justify-center p-4 sm:p-6 relative select-none">
+      {/* Subtle background ambient lights */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-b from-teal-500/15 via-emerald-600/5 to-transparent blur-3xl pointer-events-none"></div>
+      <div className="absolute -bottom-20 right-0 w-72 h-72 bg-teal-700/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      {/* Main Container */}
-      <div className="w-full max-w-md lg:max-w-4xl bg-white rounded-3xl shadow-2xl border border-teal-900/30 overflow-hidden relative z-10 flex flex-col lg:flex-row">
-        {/* Left Side (Desktop Branding) */}
-        <div className="bg-gradient-to-br from-[#064e3b] via-[#053d2f] to-[#042f2c] text-white p-6 sm:p-8 lg:p-12 lg:w-1/2 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-teal-800/40">
-          <div className="absolute -top-16 -left-16 w-52 h-52 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
-          <div className="absolute -bottom-16 -right-16 w-52 h-52 bg-teal-400/10 rounded-full blur-2xl pointer-events-none"></div>
-
-          <div>
-            {/* Top Brand Tag */}
-            <div className="flex items-center gap-3 mb-8">
-              <div
-                className="w-11 h-11 rounded-2xl flex items-center justify-center text-white text-xl font-black shadow-md shadow-emerald-950/40"
-                style={{
-                  background: 'linear-gradient(135deg, #10B981 0%, #0D9488 50%, #00695C 100%)',
-                  border: '1.5px solid rgba(255, 255, 255, 0.25)',
-                }}
-              >
-                <span className="flex items-baseline">
-                  P<span className="w-1.5 h-1.5 rounded-full bg-white ml-0.5 mb-1 inline-block"></span>
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-none">
-                Pantau<span className="text-teal-400">PKL</span>
-              </h1>
-            </div>
-
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
-              Sistem Informasi Praktik Kerja Lapangan
-            </h2>
-            <p className="text-xs sm:text-sm text-teal-100/70 mt-3 leading-relaxed">
-              Aplikasi presensi dan pencatatan kegiatan magang siswa secara terpusat.
-            </p>
+      {/* Main Login Wrapper */}
+      <div className="w-full max-w-[420px] relative z-10">
+        {/* Brand Header */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div
+            className="w-12 h-12 rounded-2xl flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-emerald-950/40 mb-3"
+            style={{
+              background: 'linear-gradient(135deg, #10B981 0%, #0D9488 50%, #00695C 100%)',
+              border: '1.5px solid rgba(255, 255, 255, 0.2)',
+            }}
+          >
+            <span className="flex items-baseline">
+              P<span className="w-1.5 h-1.5 rounded-full bg-white ml-0.5 mb-0.5 inline-block"></span>
+            </span>
           </div>
-
-          {/* Bottom Info */}
-          <div className="pt-6 border-t border-teal-800/40 flex items-center justify-between text-xs text-teal-200/60 mt-8 lg:mt-0">
-            <span>Tahun Ajaran 2025/2026</span>
-          </div>
+          <h1 className="text-2xl font-black tracking-tight text-white leading-tight">
+            Pantau<span className="text-teal-400">PKL</span>
+          </h1>
         </div>
 
-        {/* Right Side (Form Login Area) */}
-        <div className="p-6 sm:p-8 lg:p-12 lg:w-1/2 flex flex-col justify-between bg-white">
-          <div>
-            {/* Header Form */}
-            <div className="mb-6">
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                Masuk
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Silakan masuk dengan akun yang sudah terdaftar.
-              </p>
-            </div>
-
-            {/* Error Banner */}
-            {errorMessage && (
-              <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-200">
-                <div className="w-2 h-2 rounded-full bg-rose-500 shrink-0"></div>
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Field 1: NISN / NIS / Username */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  NISN / NIS / Username
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Masukkan NISN, NIS, atau Username"
-                    className="w-full pl-10 pr-4 py-3 text-xs sm:text-sm border border-slate-200 rounded-2xl bg-slate-50/50 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
-                  />
-                </div>
-              </div>
-
-              {/* Field 2: Kata Sandi */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Kata Sandi
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotModal(true)}
-                    className="text-xs font-bold text-teal-700 hover:text-teal-800 transition cursor-pointer"
-                  >
-                    Lupa Sandi?
-                  </button>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi"
-                    className="w-full pl-10 pr-11 py-3 text-xs sm:text-sm border border-slate-200 rounded-2xl bg-slate-50/50 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Remember Me Checkbox */}
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300 rounded-md cursor-pointer accent-teal-600"
-                  />
-                  <span className="text-xs text-slate-600 font-medium">Ingat saya di perangkat ini</span>
-                </label>
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3.5 px-4 rounded-2xl text-xs sm:text-sm font-bold text-white transition flex items-center justify-center gap-2 shadow-lg shadow-teal-900/20 active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
-                style={{
-                  background: 'linear-gradient(135deg, #00897B 0%, #00695C 100%)',
-                }}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Memproses...</span>
-                  </>
-                ) : (
-                  <span>Masuk</span>
-                )}
-              </button>
-
-              {/* WhatsApp Support Row */}
-              <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <HelpCircle className="w-3.5 h-3.5 text-teal-700 shrink-0" /> Kendala login?
-                </span>
-                <a
-                  href={getWaLink('Halo Admin PKL, saya mengalami kendala saat login ke aplikasi PantauPKL. Mohon bantuannya.')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-bold text-teal-700 hover:text-teal-800 hover:underline"
-                  title="Hubungi Admin via WhatsApp"
-                >
-                  <Phone className="w-3 h-3 text-emerald-600" />
-                  <span>WA: {adminPhone}</span>
-                </a>
-              </div>
-            </form>
+        {/* Card Form */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-teal-900/20">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Masuk</h2>
           </div>
 
-          {/* Modal Bantuan Lupa Sandi */}
-          {showForgotModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-slate-800 relative space-y-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] border border-teal-200/60 flex items-center justify-center">
-                      <Phone className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900 leading-tight">Bantuan Lupa Sandi</h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Admin PKL</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotModal(false)}
-                    className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Untuk reset kata sandi, silakan hubungi <b>Admin PKL</b> melalui WhatsApp.
-                </p>
-
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-600">Nomor WhatsApp Admin:</span>
-                  <span className="font-mono font-bold text-[#00695C] text-sm">{adminPhone}</span>
-                </div>
-
-                <div className="space-y-2 pt-1">
-                  <a
-                    href={getWaLink('Halo Admin PKL, saya lupa kata sandi akun saya di aplikasi PantauPKL. Mohon bantuan untuk reset kata sandi. Terima kasih.')}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-3 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 shadow-md cursor-pointer hover:opacity-95"
-                    style={{
-                      background: 'linear-gradient(135deg, #00695C 0%, #004D40 100%)',
-                    }}
-                  >
-                    <Phone className="w-4 h-4" /> Hubungi Admin via WhatsApp
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotModal(false)}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
-                  >
-                    Tutup
-                  </button>
-                </div>
-              </div>
+          {/* Error Message */}
+          {errorMessage && (
+            <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2.5 animate-in fade-in duration-150">
+              <div className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></div>
+              <span>{errorMessage}</span>
             </div>
           )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Input 1: NISN / Username */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                NISN / Username
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <User className="w-4 h-4" />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="Masukkan NISN atau username"
+                  className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+
+            {/* Input 2: Kata Sandi */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  Kata Sandi
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(true)}
+                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline transition cursor-pointer"
+                >
+                  Lupa sandi?
+                </button>
+              </div>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi"
+                  className="w-full pl-10 pr-11 py-2.5 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/10 transition font-medium text-slate-800 placeholder:text-slate-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Remember Me Checkbox */}
+            <div className="flex items-center justify-between pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300 cursor-pointer accent-teal-700"
+                />
+                <span className="text-xs text-slate-600 font-medium">Ingat saya</span>
+              </label>
+            </div>
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white transition flex items-center justify-center gap-2 shadow-md shadow-teal-950/20 active:scale-98 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+              style={{
+                background: 'linear-gradient(135deg, #00897B 0%, #00695C 100%)',
+              }}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Memproses...</span>
+                </>
+              ) : (
+                <span>Masuk</span>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* Minimalist Bottom Help Link */}
+        <div className="mt-5 text-center text-xs text-teal-100/60">
+          Kendala login?{' '}
+          <button
+            type="button"
+            onClick={() => setShowForgotModal(true)}
+            className="font-bold text-teal-300 hover:text-teal-200 hover:underline cursor-pointer"
+          >
+            Hubungi Admin
+          </button>
         </div>
       </div>
+
+      {/* Modal Bantuan Lupa Sandi */}
+      {showForgotModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-slate-800 relative space-y-4">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#00695C] border border-teal-200/60 flex items-center justify-center">
+                  <Phone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 leading-tight">Bantuan Akun</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Admin PKL Sekolah</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Jika lupa kata sandi atau akun bermasalah, silakan hubungi <b>Admin PKL Sekolah</b> melalui WhatsApp:
+            </p>
+
+            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-600">Nomor WhatsApp:</span>
+              <span className="font-mono font-bold text-[#00695C] text-sm">{adminPhone}</span>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <a
+                href={getWaLink('Halo Admin PKL, saya mengalami kendala login akun PantauPKL. Mohon bantuan reset kata sandi. Terima kasih.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 shadow-sm cursor-pointer hover:opacity-95"
+                style={{
+                  background: 'linear-gradient(135deg, #00695C 0%, #004D40 100%)',
+                }}
+              >
+                <Phone className="w-4 h-4" /> Hubungi via WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="w-full py-2 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
