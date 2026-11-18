@@ -34,6 +34,45 @@ const getStudentPlacement = async (studentId: number) => {
   return placement;
 };
 
+// Ambil konfigurasi lokasi kantor DUDI siswa dan radius geofence
+const getCompanyGeofence = async (companyId?: number) => {
+  const settings = await prisma.systemSetting.findMany();
+  const map: Record<string, string> = {};
+  settings.forEach((s) => {
+    map[s.key] = s.value;
+  });
+
+  let targetLat = -7.782914;
+  let targetLng = 110.37521;
+  let radiusMeters = 50;
+
+  if (map['latitude']) targetLat = parseFloat(map['latitude']);
+  if (map['longitude']) targetLng = parseFloat(map['longitude']);
+  if (map['radiusMeters']) radiusMeters = parseInt(map['radiusMeters'], 10);
+
+  if (companyId) {
+    const cPrefix = `company_${companyId}_`;
+    if (map[`${cPrefix}latitude`]) targetLat = parseFloat(map[`${cPrefix}latitude`]);
+    if (map[`${cPrefix}longitude`]) targetLng = parseFloat(map[`${cPrefix}longitude`]);
+    if (map[`${cPrefix}radiusMeters`]) radiusMeters = parseInt(map[`${cPrefix}radiusMeters`], 10);
+  }
+
+  return { targetLat, targetLng, radiusMeters };
+};
+
+// Hitung jarak nyata antara dua koordinat GPS menggunakan Haversine Formula (dalam satuan meter)
+const calculateHaversineDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+  const R = 6371e3; // Radius bumi dalam meter
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+};
+
 // Helper function to send notifications for attendance actions
 const notifyAttendanceRecipients = async (
   studentUserId: number,
@@ -157,6 +196,7 @@ export const getTodayAttendance = async (req: AuthRequest, res: Response): Promi
 
     const attendance = await getTodayAttendanceRecord(req.user.studentId);
     const placement = await getStudentPlacement(req.user.studentId);
+    const geofence = await getCompanyGeofence(placement?.companyId);
 
     res.json({
       success: true,
@@ -164,9 +204,13 @@ export const getTodayAttendance = async (req: AuthRequest, res: Response): Promi
       placement: placement
         ? {
             id: placement.id,
+            companyId: placement.companyId,
             companyName: placement.company.name,
             companyAddress: placement.company.address,
             division: placement.division,
+            targetLatitude: geofence.targetLat,
+            targetLongitude: geofence.targetLng,
+            radiusMeters: geofence.radiusMeters,
           }
         : null,
     });
@@ -206,6 +250,35 @@ export const checkIn = async (req: AuthRequest, res: Response): Promise<void> =>
     if (existing && existing.checkInTime) {
       res.status(400).json({ success: false, message: 'Anda sudah melakukan absen masuk hari ini, tidak dapat absen masuk kembali.' });
       return;
+    }
+
+    // Validasi Foto Wajah Langsung (Wajib Ada)
+    if (!file && !attachmentPath) {
+      res.status(400).json({
+        success: false,
+        message: 'Presensi ditolak. Wajib menyertakan foto wajah langsung dari kamera.',
+      });
+      return;
+    }
+
+    // Validasi Wilayah Geofence Radius Kantor DUDI
+    const geofence = await getCompanyGeofence(placement.companyId);
+    if (latitude && longitude) {
+      const dist = calculateHaversineDistance(
+        parseFloat(latitude),
+        parseFloat(longitude),
+        geofence.targetLat,
+        geofence.targetLng
+      );
+      const allowedRadius = geofence.radiusMeters + 25; // Toleransi 25m untuk deviasi GPS perangkat mobile
+      if (dist > allowedRadius) {
+        const distText = dist >= 1000 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist)} meter`;
+        res.status(400).json({
+          success: false,
+          message: `Presensi ditolak. Anda berada di luar area kantor mitra DUDI (${distText}). Batas radius maksimal adalah ${geofence.radiusMeters} meter.`,
+        });
+        return;
+      }
     }
 
     // Fetch late tolerance: check company schedule first, then system settings, fallback to '08:15'
@@ -309,6 +382,27 @@ export const checkOut = async (req: AuthRequest, res: Response): Promise<void> =
     if (attendance.checkOutTime) {
       res.status(400).json({ success: false, message: 'Anda sudah melakukan absen pulang hari ini.' });
       return;
+    }
+
+    // Validasi Wilayah Geofence Radius Kantor DUDI untuk Absen Pulang
+    const { latitude, longitude } = req.body || {};
+    const geofence = await getCompanyGeofence(placement.companyId);
+    if (latitude && longitude) {
+      const dist = calculateHaversineDistance(
+        parseFloat(latitude),
+        parseFloat(longitude),
+        geofence.targetLat,
+        geofence.targetLng
+      );
+      const allowedRadius = geofence.radiusMeters + 25;
+      if (dist > allowedRadius) {
+        const distText = dist >= 1000 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist)} meter`;
+        res.status(400).json({
+          success: false,
+          message: `Absen pulang ditolak. Anda berada di luar area kantor mitra DUDI (${distText}). Batas radius maksimal adalah ${geofence.radiusMeters} meter.`,
+        });
+        return;
+      }
     }
 
     const updated = await prisma.attendance.update({
