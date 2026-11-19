@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api, getBackendBaseUrl } from '@/lib/api';
 import { useAuth } from '@/lib/authContext';
+import { useToast } from '@/lib/toastContext';
 import {
   X,
   Calendar,
@@ -31,6 +32,7 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
   onStatusUpdated,
 }) => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [journal, setJournal] = useState<any>(initialJournal || null);
   const [loading, setLoading] = useState<boolean>(!initialJournal && !!journalId);
   const [errorMsg, setErrorMsg] = useState<string>('');
@@ -102,11 +104,12 @@ export const JournalDetailModal: React.FC<JournalDetailModalProps> = ({
 
     const res = await api.post(`/journals/${journal.id}/comments`, { comment: commentText.trim() });
     if (res.success) {
+      showToast('success', 'Catatan berhasil ditambahkan ke jurnal.', 3000, 'Catatan Terkirim');
       setCommentText('');
       fetchJournalDetail(journal.id);
       if (onStatusUpdated) onStatusUpdated();
     } else {
-      alert(res.message || 'Gagal menambahkan catatan.');
+      showToast('error', res.message || 'Gagal menambahkan catatan.', 4000, 'Gagal');
     }
     setSubmittingComment(false);
   };

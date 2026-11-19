@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getBackendBaseUrl } from '@/lib/api';
+import { useToast } from '@/lib/toastContext';
 import {
   BookOpen,
   Search,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 
 export default function IndustriJurnalPage() {
+  const { showToast } = useToast();
   const [journals, setJournals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -66,11 +68,18 @@ export default function IndustriJurnalPage() {
     });
 
     if (res.success) {
-      alert(`Jurnal berhasil diubah menjadi "${statusVal}".`);
+      showToast(
+        'success',
+        statusVal === 'DISETUJUI'
+          ? 'Jurnal kegiatan harian siswa berhasil divalidasi & disetujui!'
+          : 'Catatan revisi jurnal berhasil dikirimkan ke siswa.',
+        3500,
+        'Review Logbook Berhasil'
+      );
       setSelectedJournal(null);
       loadJournals();
     } else {
-      alert(res.message || 'Gagal memproses jurnal.');
+      showToast('error', res.message || 'Gagal memproses review jurnal.', 4000, 'Gagal Menyimpan');
     }
     setSubmittingReview(false);
   };

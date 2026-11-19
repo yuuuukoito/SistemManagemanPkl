@@ -185,9 +185,10 @@ export default function AdminPerusahaanPage() {
     if (confirm(`Apakah Anda yakin ingin menghapus perusahaan ${name}?`)) {
       const res = await api.delete(`/companies/${id}`);
       if (res.success) {
+        showToast('success', `Perusahaan ${name} berhasil dihapus.`, 3500);
         loadCompanies();
       } else {
-        alert(res.message || 'Gagal menghapus perusahaan.');
+        showToast('error', res.message || 'Gagal menghapus perusahaan.', 4000);
       }
     }
   };
@@ -197,10 +198,11 @@ export default function AdminPerusahaanPage() {
     if (confirm(`Apakah Anda yakin ingin menghapus ${selectedIds.length} perusahaan yang dipilih?`)) {
       const res = await api.post('/companies/bulk-delete', { ids: selectedIds });
       if (res.success) {
+        showToast('success', `${selectedIds.length} perusahaan berhasil dihapus.`, 3500);
         setSelectedIds([]);
         loadCompanies();
       } else {
-        alert(res.message || 'Gagal menghapus perusahaan massal.');
+        showToast('error', res.message || 'Gagal menghapus perusahaan massal.', 4000);
       }
     }
   };

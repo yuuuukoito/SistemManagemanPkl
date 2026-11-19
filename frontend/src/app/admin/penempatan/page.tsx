@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
+import { useToast } from '@/lib/toastContext';
 import {
   Search,
   Plus,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 
 export default function AdminPenempatanPage() {
+  const { showToast } = useToast();
   const [placements, setPlacements] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [companies, setCompanies] = useState<any[]>([]);
@@ -91,10 +93,11 @@ export default function AdminPenempatanPage() {
     if (confirm(`Apakah Anda yakin ingin menghapus ${selectedPlacementIds.length} penempatan PKL yang dipilih?`)) {
       const res = await api.post('/placements/bulk-delete', { ids: selectedPlacementIds });
       if (res.success) {
+        showToast('success', `${selectedPlacementIds.length} data penempatan berhasil dihapus.`, 3500);
         setSelectedPlacementIds([]);
         loadData();
       } else {
-        alert(res.message || 'Gagal menghapus penempatan massal.');
+        showToast('error', res.message || 'Gagal menghapus penempatan massal.', 4000);
       }
     }
   };
@@ -225,9 +228,10 @@ export default function AdminPenempatanPage() {
     if (confirm(`Hapus penempatan PKL untuk ${name}?`)) {
       const res = await api.delete(`/placements/${id}`);
       if (res.success) {
+        showToast('success', `Penempatan PKL untuk ${name} berhasil dihapus.`, 3500);
         loadData();
       } else {
-        alert(res.message || 'Gagal menghapus penempatan.');
+        showToast('error', res.message || 'Gagal menghapus penempatan.', 4000);
       }
     }
   };

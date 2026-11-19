@@ -30,13 +30,23 @@ export const requestNotificationPermission = async (): Promise<boolean> => {
   }
 
   try {
-    const perm = await Notification.requestPermission();
+    let perm: NotificationPermission;
+    const req = Notification.requestPermission();
+    if (req && typeof (req as any).then === 'function') {
+      perm = await req;
+    } else {
+      perm = await new Promise<NotificationPermission>((resolve) => {
+        Notification.requestPermission((result) => resolve(result));
+      });
+    }
+
     if (perm === 'granted') {
       await initSystemNotifications();
       return true;
     }
     return false;
-  } catch {
+  } catch (err) {
+    console.warn('requestNotificationPermission error:', err);
     return false;
   }
 };

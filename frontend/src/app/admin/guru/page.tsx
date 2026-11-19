@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
+import { useToast } from '@/lib/toastContext';
 import {
   Search,
   Plus,
@@ -21,6 +22,7 @@ import {
 import { CsvImportModal } from '@/components/common/CsvImportModal';
 
 export default function AdminGuruPage() {
+  const { showToast } = useToast();
   const [teachers, setTeachers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -46,10 +48,11 @@ export default function AdminGuruPage() {
     if (confirm(`Apakah Anda yakin ingin menghapus ${selectedIds.length} data guru yang dipilih?`)) {
       const res = await api.post('/teachers/bulk-delete', { ids: selectedIds });
       if (res.success) {
+        showToast('success', `${selectedIds.length} data guru berhasil dihapus.`, 3500);
         setSelectedIds([]);
         loadTeachers();
       } else {
-        alert(res.message || 'Gagal menghapus data guru massal.');
+        showToast('error', res.message || 'Gagal menghapus data guru massal.', 4000);
       }
     }
   };
@@ -121,9 +124,10 @@ export default function AdminGuruPage() {
     if (confirm(`Apakah Anda yakin ingin menghapus data guru ${name}?`)) {
       const res = await api.delete(`/teachers/${id}`);
       if (res.success) {
+        showToast('success', `Data guru ${name} berhasil dihapus.`, 3500);
         loadTeachers();
       } else {
-        alert(res.message || 'Gagal menghapus guru.');
+        showToast('error', res.message || 'Gagal menghapus guru.', 4000);
       }
     }
   };

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
+import { useToast } from '@/lib/toastContext';
 import { MapPin, Navigation, Search, Loader2, Crosshair, Check } from 'lucide-react';
 
 interface MapPickerProps {
@@ -21,6 +22,7 @@ export function MapPicker({
   className = '',
   locationName = 'Titik Presensi',
 }: MapPickerProps) {
+  const { showToast } = useToast();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
@@ -200,7 +202,7 @@ export function MapPicker({
   // Handle GPS Current Position
   const handleCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert('Browser Anda tidak mendukung deteksi lokasi GPS.');
+      showToast('warning', 'Browser Anda tidak mendukung deteksi lokasi GPS.', 4000);
       return;
     }
 
@@ -214,10 +216,11 @@ export function MapPicker({
         if (mapInstanceRef.current) {
           mapInstanceRef.current.setView([lat, lng], 18);
         }
+        showToast('success', 'Lokasi GPS Anda berhasil disematkan!', 3000);
       },
       (err) => {
         setLocatingUser(false);
-        alert(`Gagal mendeteksi lokasi GPS: ${err.message}. Pastikan izin lokasi aktif.`);
+        showToast('error', `Gagal mendeteksi GPS: ${err.message}. Pastikan izin lokasi browser aktif.`, 4500);
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );

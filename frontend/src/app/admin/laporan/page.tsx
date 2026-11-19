@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getApiBaseUrl } from '@/lib/api';
+import { useToast } from '@/lib/toastContext';
 import {
   FileText,
   Download,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 
 export default function AdminLaporanPage() {
+  const { showToast } = useToast();
   const [recapData, setRecapData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -158,7 +160,7 @@ export default function AdminLaporanPage() {
 
   const handleExportExcel = () => {
     if (recapData.length === 0) {
-      alert('Tidak ada data rekapitulasi untuk diekspor.');
+      showToast('warning', 'Tidak ada data rekapitulasi untuk diekspor.', 3500);
       return;
     }
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
@@ -168,7 +170,7 @@ export default function AdminLaporanPage() {
 
   const handleExportCsv = () => {
     if (recapData.length === 0) {
-      alert('Tidak ada data rekapitulasi untuk diekspor.');
+      showToast('warning', 'Tidak ada data rekapitulasi untuk diekspor.', 3500);
       return;
     }
 

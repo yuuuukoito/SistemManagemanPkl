@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/authContext';
 import { useToast } from '@/lib/toastContext';
 import { api } from '@/lib/api';
 import { PantauLogo } from '@/components/common/PantauLogo';
-import { LogOut, Bell, CheckCheck, X, Trash2, Menu, BellRing } from 'lucide-react';
+import { LogOut, Bell, CheckCheck, X, Trash2, Menu, BellRing, AlertTriangle } from 'lucide-react';
 import {
   initSystemNotifications,
   getNotificationPermission,
@@ -42,16 +42,71 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   }, []);
 
   const handleEnableNotification = async () => {
+    if (typeof window === 'undefined') return;
+    const currentPerm = getNotificationPermission();
+    if (currentPerm === 'denied') {
+      showToast(
+        'warning',
+        'Izin notifikasi diblokir di browser. Klik ikon gembok / setelan di sebelah URL browser, lalu ubah "Notifikasi" ke "Izinkan".',
+        6000,
+        'Izin Diblokir di Browser'
+      );
+      setNotifPermission('denied');
+      return;
+    }
+
     const granted = await requestNotificationPermission();
-    if (granted) {
+    const updated = getNotificationPermission();
+    setNotifPermission(updated);
+
+    if (granted || updated === 'granted') {
       setNotifPermission('granted');
-      showToast('success', 'Notifikasi sistem berhasil diaktifkan.', 3500, 'Notifikasi Aktif');
+      playNotifSound();
+      showToast('success', 'Notifikasi sistem perangkat berhasil diaktifkan!', 3500, 'Notifikasi Aktif');
       sendSystemNotification('PantauPKL Aktif', {
         body: 'Notifikasi sistem siap menerima pembaruan presensi & logbook!',
-        url: user?.role === 'STUDENT' ? '/siswa/dashboard' : '/guru/dashboard',
+        url: user?.role === 'COMPANY_SUPERVISOR' ? '/industri/dashboard' : '/guru/dashboard',
       });
     } else {
-      showToast('warning', 'Izin notifikasi tidak diberikan atau diblokir di browser.', 4000);
+      showToast('warning', 'Izin notifikasi belum diizinkan atau ditutup oleh pengguna.', 4000, 'Belum Diaktifkan');
+    }
+  };
+
+  const handleTestNotification = async () => {
+    playNotifSound();
+    showToast('info', 'Uji coba notifikasi PantauPKL berhasil dimunculkan!', 3500, 'Tes Suara & Notif');
+    await sendSystemNotification('PantauPKL: Uji Coba Berhasil', {
+      body: 'Notifikasi sistem perangkat Anda berfungsi dengan normal!',
+      url: user?.role === 'COMPANY_SUPERVISOR' ? '/industri/dashboard' : '/guru/dashboard',
+    });
+  };
+
+  const handleCheckPermission = () => {
+    if (typeof window === 'undefined') return;
+    const perm = getNotificationPermission();
+    setNotifPermission(perm);
+    if (perm === 'granted') {
+      showToast('success', 'Izin notifikasi browser kini sudah aktif!', 3000, 'Izin Aktif');
+    } else if (perm === 'denied') {
+      showToast(
+        'warning',
+        'Notifikasi masih berstatus diblokir di browser. Silakan klik ikon gembok di sebelah URL untuk mengizinkan.',
+        5000,
+        'Masih Diblokir'
+      );
+    } else {
+      showToast('info', 'Klik tombol "Aktifkan" untuk memberikan izin notifikasi.', 3500, 'Belum Diatur');
+    }
+  };
+
+  const toggleNotifDropdown = () => {
+    const nextState = !showNotifDropdown;
+    setShowNotifDropdown(nextState);
+    if (nextState) {
+      loadNotifications();
+      if (typeof window !== 'undefined') {
+        setNotifPermission(getNotificationPermission());
+      }
     }
   };
 
@@ -261,7 +316,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   };
 
   return (
-    <header className="h-16 shrink-0 flex items-center justify-between px-3 sm:px-6 bg-white border-b border-slate-200/90 z-30 transition-all shadow-xs overflow-hidden">
+    <header className="h-16 shrink-0 flex items-center justify-between px-3 sm:px-6 bg-white border-b border-slate-200/90 relative z-40 transition-all shadow-xs">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2">
         {onToggleSidebar && (
           <button
@@ -298,34 +353,45 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
         {/* Notification Bell Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
-            onClick={() => setShowNotifDropdown(!showNotifDropdown)}
+            type="button"
+            onClick={toggleNotifDropdown}
             title="Notifikasi"
-            className="relative p-2 text-slate-500 hover:text-teal-700 hover:bg-teal-50 rounded-xl transition cursor-pointer"
+            aria-label="Buka notifikasi"
+            className={`relative p-2.5 rounded-xl transition cursor-pointer flex items-center justify-center ${
+              showNotifDropdown
+                ? 'bg-teal-50 text-[#00695C] ring-2 ring-teal-500/20'
+                : 'text-slate-600 hover:text-[#00695C] hover:bg-teal-50/70'
+            }`}
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center animate-pulse">
+              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-xs animate-pulse">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
 
           {showNotifDropdown && (
-            <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+            <div className="fixed inset-x-3 top-18 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[420px] bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col max-h-[85vh] sm:max-h-[580px] overflow-hidden">
+              <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 shrink-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-xs text-slate-800">Notifikasi</span>
-                  {unreadCount > 0 && (
-                    <span className="px-2 py-0.5 bg-teal-100 text-teal-800 text-[10px] font-bold rounded-full">
+                  <span className="font-bold text-sm text-slate-800">Notifikasi</span>
+                  {unreadCount > 0 ? (
+                    <span className="px-2 py-0.5 bg-teal-100 text-[#00695C] text-[10px] font-bold rounded-full">
                       {unreadCount} Baru
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 bg-slate-200 text-slate-600 text-[10px] font-semibold rounded-full">
+                      Semua Terbaca
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {unreadCount > 0 && (
                     <button
+                      type="button"
                       onClick={handleMarkAllRead}
-                      className="text-[11px] font-bold text-teal-700 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="px-2 py-1 text-[11px] font-bold text-teal-700 hover:text-teal-900 hover:bg-teal-50 rounded-lg flex items-center gap-1 transition cursor-pointer"
                       title="Tandai semua notifikasi sudah dibaca"
                     >
                       <CheckCheck className="w-3.5 h-3.5" /> Dibaca
@@ -333,17 +399,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                   )}
                   {notifications.length > 0 && (
                     <button
+                      type="button"
                       onClick={(e) => handleDeleteNotif('all', e)}
-                      className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer ml-1"
+                      className="px-2 py-1 text-[11px] font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg flex items-center gap-1 transition cursor-pointer ml-0.5"
                       title="Hapus semua notifikasi"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> Hapus
+                      <Trash2 className="w-3.5 h-3.5" /> Bersihkan
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setShowNotifDropdown(false)}
-                    className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition ml-1 cursor-pointer"
+                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-lg transition ml-0.5 cursor-pointer"
                     title="Tutup Notifikasi"
                   >
                     <X className="w-4 h-4" />
@@ -352,47 +419,104 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
               </div>
 
               {/* Native System Push Notification Permission Activation Banner */}
-              {notifPermission !== 'granted' && (
-                <div className="p-3 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2.5">
-                  <div className="text-[11px] text-slate-700 leading-snug">
-                    <span className="font-semibold flex items-center gap-1.5 text-slate-800">
-                      <BellRing className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      Notifikasi Perangkat (HP & Laptop)
+              {notifPermission === 'granted' ? (
+                <div className="px-3.5 py-2.5 bg-emerald-50/80 border-b border-emerald-100 flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-emerald-900 truncate">
+                        Notifikasi Perangkat: Aktif
+                      </p>
+                      <p className="text-[10px] text-emerald-700 truncate">
+                        Pemberitahuan muncul di HP & Laptop Anda
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleTestNotification}
+                    className="px-2.5 py-1 bg-white hover:bg-emerald-100/70 text-emerald-800 text-[10px] font-bold rounded-lg border border-emerald-200 shrink-0 transition shadow-2xs cursor-pointer active:scale-95"
+                    title="Kirim notifikasi uji coba ke perangkat"
+                  >
+                    Uji Notifikasi
+                  </button>
+                </div>
+              ) : notifPermission === 'denied' ? (
+                <div className="px-3.5 py-2.5 bg-amber-50/90 border-b border-amber-100 flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-amber-900">
+                        Izin Notifikasi Diblokir
+                      </p>
+                      <p className="text-[10px] text-amber-700 leading-snug">
+                        Klik ikon gembok di sebelah URL browser &gt; ubah Notifikasi ke "Izinkan"
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCheckPermission}
+                    className="px-2.5 py-1 bg-white hover:bg-amber-100 text-amber-900 text-[10px] font-bold rounded-lg border border-amber-300 shrink-0 transition shadow-2xs cursor-pointer active:scale-95"
+                    title="Periksa ulang izin notifikasi browser"
+                  >
+                    Cek Izin
+                  </button>
+                </div>
+              ) : (
+                <div className="px-3.5 py-2.5 bg-[#E6F4EA] border-b border-teal-100 flex items-center justify-between gap-2.5 shrink-0">
+                  <div className="text-[11px] text-slate-700 leading-snug min-w-0">
+                    <span className="font-bold flex items-center gap-1.5 text-[#00695C]">
+                      <BellRing className="w-3.5 h-3.5 text-[#00695C] shrink-0" />
+                      Aktifkan Notifikasi Perangkat
                     </span>
-                    <span className="text-[10px] text-slate-500 block mt-0.5">
-                      Izinkan notifikasi agar info baru langsung muncul di layar.
+                    <span className="text-[10px] text-slate-600 block mt-0.5 truncate">
+                      Terima info seketika saat ada absensi atau jurnal siswa
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleEnableNotification}
-                    className="px-3 py-1.5 bg-[#00695C] hover:bg-[#004D40] text-white text-[11px] font-bold rounded-xl shrink-0 transition shadow-xs cursor-pointer active:scale-95"
+                    className="px-3 py-1.5 bg-[#00695C] hover:bg-[#004D40] text-white text-[11px] font-bold rounded-xl shrink-0 transition shadow-xs cursor-pointer active:scale-95 flex items-center gap-1"
                   >
+                    <Bell className="w-3 h-3" />
                     Aktifkan
                   </button>
                 </div>
               )}
 
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-8 text-center">Belum ada notifikasi baru.</p>
+                  <div className="py-10 px-4 text-center space-y-2">
+                    <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                      <Bell className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-700">Belum ada notifikasi baru</p>
+                    <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                      Semua pembaruan aktivitas absensi dan tinjauan logbook akan muncul di sini.
+                    </p>
+                  </div>
                 ) : (
                   notifications.map((n) => (
                     <div
                       key={n.id}
                       onClick={() => handleNotificationClick(n)}
-                      className={`p-3 text-xs transition cursor-pointer hover:bg-teal-50/40 flex items-start justify-between gap-2 group ${
-                        !n.isRead ? 'bg-teal-50/60 font-semibold' : 'text-slate-600'
+                      className={`p-3 text-xs transition cursor-pointer hover:bg-teal-50/50 flex items-start justify-between gap-2.5 group ${
+                        !n.isRead ? 'bg-teal-50/40 font-semibold' : 'text-slate-600'
                       }`}
                     >
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-slate-800 text-xs">{n.title}</span>
-                          {!n.isRead && (
-                            <span className="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
-                          )}
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              !n.isRead ? 'bg-[#00897B]' : 'bg-transparent'
+                            }`}
+                          />
+                          <span className="font-bold text-slate-900 text-xs truncate">{n.title}</span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{n.message}</p>
+                        <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-relaxed">
+                          {n.message}
+                        </p>
                         <span className="text-[9px] text-slate-400 mt-1 block">
                           {new Date(n.createdAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}
                         </span>
@@ -400,7 +524,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
                       <button
                         type="button"
                         onClick={(e) => handleDeleteNotif(n.id, e)}
-                        className="text-slate-400 hover:text-rose-600 p-1 hover:bg-rose-50 rounded-lg transition shrink-0 cursor-pointer"
+                        className="text-slate-400 hover:text-rose-600 p-1.5 hover:bg-rose-50 rounded-lg transition shrink-0 cursor-pointer opacity-70 group-hover:opacity-100"
                         title="Hapus notifikasi ini"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

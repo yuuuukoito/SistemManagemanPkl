@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getBackendBaseUrl } from '@/lib/api';
+import { useToast } from '@/lib/toastContext';
 import {
   FileCheck2,
   CheckCircle2,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 
 export default function GuruReviewJurnalPage() {
+  const { showToast } = useToast();
   const [journals, setJournals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -72,10 +74,18 @@ export default function GuruReviewJurnalPage() {
     });
 
     if (res.success) {
+      showToast(
+        'success',
+        reviewStatus === 'DISETUJUI'
+          ? 'Jurnal harian siswa berhasil disetujui!'
+          : 'Catatan permintaan revisi telah dikirimkan ke siswa.',
+        3500,
+        'Review Jurnal Disimpan'
+      );
       setSelectedJournal(null);
       loadJournals();
     } else {
-      alert(res.message || 'Gagal mereview jurnal.');
+      showToast('error', res.message || 'Gagal mereview jurnal.', 4000, 'Gagal');
     }
     setSubmitting(false);
   };

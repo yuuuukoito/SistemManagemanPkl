@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { api } from '@/lib/api';
+import { useToast } from '@/lib/toastContext';
 import { Clock } from 'lucide-react';
 
 interface ScheduleFormClientProps {
@@ -9,6 +10,7 @@ interface ScheduleFormClientProps {
 }
 
 export const ScheduleFormClient: React.FC<ScheduleFormClientProps> = ({ initialSchedule }) => {
+  const { showToast } = useToast();
   const [schedule, setSchedule] = useState<any>(
     initialSchedule || { checkInTime: '08:00', lateTolerance: '08:15', checkOutTime: '16:00', companyName: '' }
   );
@@ -18,7 +20,7 @@ export const ScheduleFormClient: React.FC<ScheduleFormClientProps> = ({ initialS
   const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!schedule?.companyId) {
-      alert('Informasi profil perusahaan tidak ditemukan.');
+      showToast('error', 'Informasi profil perusahaan tidak ditemukan.', 4000);
       return;
     }
     setSavingSchedule(true);
@@ -31,8 +33,10 @@ export const ScheduleFormClient: React.FC<ScheduleFormClientProps> = ({ initialS
     });
 
     if (res.success) {
+      showToast('success', 'Jadwal presensi perusahaan berhasil diperbarui!', 3500);
       setScheduleMsg('Jadwal presensi perusahaan berhasil diperbarui!');
     } else {
+      showToast('error', res.message || 'Gagal menyimpan jadwal.', 4000);
       setScheduleMsg(res.message || 'Gagal menyimpan jadwal.');
     }
     setSavingSchedule(false);
