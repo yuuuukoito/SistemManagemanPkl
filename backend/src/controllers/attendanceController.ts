@@ -105,11 +105,12 @@ const notifyAttendanceRecipients = async (
       if (teacher) recipientUserIds.add(teacher.userId);
     }
 
-    // Pembimbing DUDI / Perusahaan penempatan
+    // Pembimbing DUDI / Perusahaan penempatan (Kirim ke supervisor spesifik dan seluruh mentor di perusahaan tersebut)
     if (placement?.companySupervisorId) {
       const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
       if (supervisor) recipientUserIds.add(supervisor.userId);
-    } else if (placement?.companyId) {
+    }
+    if (placement?.companyId) {
       const supervisors = await prisma.companySupervisor.findMany({
         where: { companyId: placement.companyId },
         select: { userId: true },

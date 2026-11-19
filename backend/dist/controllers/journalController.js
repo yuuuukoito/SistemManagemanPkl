@@ -230,13 +230,13 @@ export const createJournal = async (req, res) => {
                 if (teacher)
                     recipientUserIds.add(teacher.userId);
             }
-            // 3. Mentor DUDI pembimbing penempatan
+            // 3. Mentor DUDI pembimbing penempatan (Kirim ke supervisor spesifik dan seluruh mentor perusahaan)
             if (placement.companySupervisorId) {
                 const supervisor = await prisma.companySupervisor.findUnique({ where: { id: placement.companySupervisorId } });
                 if (supervisor)
                     recipientUserIds.add(supervisor.userId);
             }
-            else if (placement.companyId) {
+            if (placement.companyId) {
                 const supervisors = await prisma.companySupervisor.findMany({
                     where: { companyId: placement.companyId },
                     select: { userId: true },
@@ -361,7 +361,7 @@ export const updateJournal = async (req, res) => {
                 if (supervisor)
                     recipientUserIds.add(supervisor.userId);
             }
-            else if (existingJournal.placement?.companyId) {
+            if (existingJournal.placement?.companyId) {
                 const supervisors = await prisma.companySupervisor.findMany({
                     where: { companyId: existingJournal.placement.companyId },
                     select: { userId: true },

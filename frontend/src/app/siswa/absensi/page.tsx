@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { api, getBackendBaseUrl } from '@/lib/api';
 import { compressImageClient } from '@/lib/imageCompressor';
@@ -18,6 +19,7 @@ import {
   Calendar,
   X,
   Eye,
+  EyeOff,
   ExternalLink,
   ShieldCheck,
   RefreshCw,
@@ -27,7 +29,21 @@ import {
   RotateCcw,
   Loader2,
   Sparkles,
+  Zap,
 } from 'lucide-react';
+
+// Load Peta Presensi Interaktif secara dinamis agar aman dari error SSR Leaflet
+const AttendanceMap = dynamic(
+  () => import('@/components/AttendanceMap').then((mod) => mod.AttendanceMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-56 sm:h-64 rounded-3xl bg-slate-100 flex items-center justify-center border border-slate-200">
+        <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+      </div>
+    ),
+  }
+);
 
 // Hitung jarak nyata antara dua koordinat GPS menggunakan rumus Haversine (dalam satuan meter)
 const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -70,6 +86,14 @@ export default function SiswaAbsensiPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
 
+  // Liveness Detection (Deteksi Kedip Mata & Auto-Capture)
+  const [livenessState, setLivenessState] = useState<'SEARCHING_FACE' | 'WAITING_FOR_BLINK' | 'BLINK_CONFIRMED' | 'CAPTURING'>('SEARCHING_FACE');
+  const [showFlash, setShowFlash] = useState<boolean>(false);
+  const [showManualFallback, setShowManualFallback] = useState<boolean>(false);
+  const livenessLoopRef = useRef<any>(null);
+  const isAutoCapturingRef = useRef<boolean>(false);
+  const fallbackTimerRef = useRef<any>(null);
+
   // Leave modal state
   const todayStr = new Date().toISOString().split('T')[0];
   const [showLeaveModal, setShowLeaveModal] = useState(false);
@@ -82,12 +106,63 @@ export default function SiswaAbsensiPage() {
   // Detail Modal
   const [selectedDetail, setSelectedDetail] = useState<any>(null);
 
+  // Audio chime ketika kedipan mata berhasil terverifikasi
+  const playSuccessChime = () => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(659.25, now + 0.08);
+      osc.frequency.setValueAtTime(783.99, now + 0.16);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } catch {}
+  };
+
+  // Audio klik rana kamera (shutter) saat foto terjepret
+  const playShutterSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, now);
+      osc.frequency.exponentialRampToValueAtTime(300, now + 0.08);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    } catch {}
+  };
+
   // Bersihkan stream kamera saat komponen tidak aktif (unmount)
   useEffect(() => {
     return () => {
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
         mediaStreamRef.current = null;
+      }
+      if (livenessLoopRef.current) {
+        clearInterval(livenessLoopRef.current);
+        livenessLoopRef.current = null;
+      }
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
       }
     };
   }, []);
@@ -104,6 +179,14 @@ export default function SiswaAbsensiPage() {
     setIsCameraOpen(true);
     setCameraLoading(true);
     setCameraError(null);
+    setLivenessState('SEARCHING_FACE');
+    setShowManualFallback(false);
+    isAutoCapturingRef.current = false;
+
+    if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    fallbackTimerRef.current = setTimeout(() => {
+      setShowManualFallback(true);
+    }, 6000);
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -145,6 +228,14 @@ export default function SiswaAbsensiPage() {
   };
 
   const stopCamera = () => {
+    if (livenessLoopRef.current) {
+      clearInterval(livenessLoopRef.current);
+      livenessLoopRef.current = null;
+    }
+    if (fallbackTimerRef.current) {
+      clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((track) => track.stop());
       mediaStreamRef.current = null;
@@ -153,6 +244,7 @@ export default function SiswaAbsensiPage() {
       videoRef.current.srcObject = null;
     }
     setIsCameraOpen(false);
+    isAutoCapturingRef.current = false;
   };
 
   const capturePhoto = async () => {
@@ -187,6 +279,137 @@ export default function SiswaAbsensiPage() {
       0.85
     );
   };
+
+  const triggerAutoCapture = () => {
+    setShowFlash(true);
+    playShutterSound();
+    setTimeout(() => {
+      setShowFlash(false);
+      capturePhoto();
+    }, 120);
+  };
+
+  // Deteksi Kedipan Mata Real-time (Blink Liveness Detection Loop)
+  useEffect(() => {
+    if (!isCameraOpen || cameraLoading || cameraError) {
+      if (livenessLoopRef.current) {
+        clearInterval(livenessLoopRef.current);
+        livenessLoopRef.current = null;
+      }
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 120;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    let localBaseline = 0;
+    let localDipActive = false;
+    let localDipStart = 0;
+    let localFaceFrames = 0;
+
+    livenessLoopRef.current = setInterval(() => {
+      if (!videoRef.current || videoRef.current.readyState < 2 || isAutoCapturingRef.current) return;
+      const video = videoRef.current;
+      if (!ctx) return;
+
+      // Draw downscaled frame for lightweight 16fps processing
+      ctx.drawImage(video, 0, 0, 160, 120);
+
+      // Area mata di dalam oval panduan: lebar 32% - 68%, tinggi 36% - 54%
+      const startX = Math.round(160 * 0.32);
+      const startY = Math.round(120 * 0.36);
+      const w = Math.round(160 * 0.36);
+      const h = Math.round(120 * 0.18);
+
+      try {
+        const imgData = ctx.getImageData(startX, startY, w, h);
+        const data = imgData.data;
+        const total = w * h;
+
+        let skinCount = 0;
+        let lumDiffSum = 0;
+        let lastLum = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+          // Cek rentang skin tone manusia
+          if (r > 60 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 8) {
+            skinCount++;
+          }
+
+          if (i > 0) {
+            lumDiffSum += Math.abs(lum - lastLum);
+          }
+          lastLum = lum;
+        }
+
+        const skinRatio = skinCount / total;
+        const currentEnergy = lumDiffSum / total;
+
+        // 1. Validasi Wajah di dalam oval
+        if (skinRatio > 0.25) {
+          localFaceFrames++;
+          if (localFaceFrames >= 3) {
+            setLivenessState((prev) => (prev === 'SEARCHING_FACE' ? 'WAITING_FOR_BLINK' : prev));
+          }
+        } else {
+          localFaceFrames = Math.max(0, localFaceFrames - 1);
+          if (localFaceFrames === 0) {
+            setLivenessState('SEARCHING_FACE');
+            localBaseline = 0;
+            localDipActive = false;
+            return;
+          }
+        }
+
+        // 2. Deteksi Kedipan Mata
+        if (localFaceFrames >= 3) {
+          if (localBaseline === 0) {
+            localBaseline = currentEnergy;
+          } else if (!localDipActive) {
+            localBaseline = localBaseline * 0.88 + currentEnergy * 0.12;
+          }
+
+          // Mata tertutup jika kontras pupil turun tajam di bawah 68% dari baseline
+          if (!localDipActive && currentEnergy < localBaseline * 0.68) {
+            localDipActive = true;
+            localDipStart = Date.now();
+          } else if (localDipActive && currentEnergy > localBaseline * 0.82) {
+            // Mata terbuka kembali
+            const dipDuration = Date.now() - localDipStart;
+            localDipActive = false;
+
+            // Kedipan manusia asli berlangsung antara 90ms s.d. 550ms
+            if (dipDuration >= 90 && dipDuration <= 550 && !isAutoCapturingRef.current) {
+              isAutoCapturingRef.current = true;
+              setLivenessState('BLINK_CONFIRMED');
+              playSuccessChime();
+
+              // Beri jeda 350ms agar mata sudah terbuka sempurna untuk foto
+              setTimeout(() => {
+                triggerAutoCapture();
+              }, 350);
+            }
+          }
+        }
+      } catch (err) {
+        // Fallback for canvas read
+      }
+    }, 60);
+
+    return () => {
+      if (livenessLoopRef.current) {
+        clearInterval(livenessLoopRef.current);
+        livenessLoopRef.current = null;
+      }
+    };
+  }, [isCameraOpen, cameraLoading, cameraError]);
 
   // Deteksi lokasi riil perangkat menggunakan Geolocation API browser
   const fetchCurrentGps = (targetLat?: number, targetLng?: number, targetRadius?: number) => {
@@ -572,137 +795,29 @@ export default function SiswaAbsensiPage() {
               </div>
             </div>
 
-            {/* Geofence Radar Card */}
+            {/* Interactive Real Geofence Leaflet Map */}
+            <AttendanceMap
+              targetLat={placementInfo?.targetLatitude ?? -7.782914}
+              targetLng={placementInfo?.targetLongitude ?? 110.37521}
+              radiusMeters={placementInfo?.radiusMeters ?? 50}
+              companyName={placementInfo?.companyName || todayAttendance?.placement?.company?.name || 'Area Kantor Mitra DUDI'}
+              companyAddress={placementInfo?.companyAddress || todayAttendance?.placement?.company?.address || 'Lokasi kantor fisik mitra industri'}
+              userCoords={userCoords}
+              isOutOfRadius={isOutOfRadius}
+              distanceMeters={distanceMeters}
+              onRefreshGps={() => fetchCurrentGps()}
+              gpsLoading={gpsLoading}
+            />
+
+            {/* Camera Selfie Verification Component Card */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs relative overflow-hidden">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">Lokasi Presensi (GPS)</span>
-                {gpsLoading ? (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" /> Mencari GPS...
-                  </span>
-                ) : isOutOfRadius ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600" /> Di Luar Radius
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
-                    <ShieldCheck className="w-3.5 h-3.5 text-teal-600" /> Radius Valid
-                  </span>
-                )}
-              </div>
-
-              {/* Radar Graphic Container */}
-              <div className={`w-full h-40 rounded-2xl relative flex items-center justify-center overflow-hidden border transition-colors ${
-                isOutOfRadius
-                  ? 'bg-[#2b0c10] border-rose-900/60'
-                  : 'bg-[#042F2C] border-teal-900'
-              }`}>
-                <div className={`absolute w-48 h-48 rounded-full border ${isOutOfRadius ? 'border-rose-500/20' : 'border-teal-500/20'}`}></div>
-                <div className={`absolute w-32 h-32 rounded-full border ${isOutOfRadius ? 'border-rose-500/30' : 'border-teal-500/30'}`}></div>
-                <div className={`absolute w-16 h-16 rounded-full border ${isOutOfRadius ? 'border-rose-400/40' : 'border-teal-400/40'}`}></div>
-                <div className={`absolute w-full h-[1px] ${isOutOfRadius ? 'bg-rose-500/10' : 'bg-teal-500/10'}`}></div>
-                <div className={`absolute h-full w-[1px] ${isOutOfRadius ? 'bg-rose-500/10' : 'bg-teal-500/10'}`}></div>
-
-                {/* Animated Pulsing Pin */}
-                <div className="relative z-10 flex flex-col items-center">
-                  <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                    isOutOfRadius ? 'bg-rose-600/30 animate-pulse' : 'bg-teal-600/30'
-                  }`}>
-                    <div className={`w-8 h-8 rounded-full text-white flex items-center justify-center shadow-lg border border-white/60 ${
-                      isOutOfRadius ? 'bg-rose-600' : 'bg-[#00897B]'
-                    }`}>
-                      <MapPin className="w-4 h-4" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 text-[10px] text-teal-300 font-bold backdrop-blur-xs border border-teal-700/50">
-                  <span className={`w-1.5 h-1.5 rounded-full ${
-                    gpsLoading ? 'bg-amber-400 animate-ping' : isOutOfRadius ? 'bg-rose-500' : 'bg-emerald-400'
-                  }`}></span>
-                  {gpsLoading
-                    ? 'Mendeteksi koordinat...'
-                    : distanceMeters !== null
-                    ? distanceMeters >= 1000
-                      ? `${(distanceMeters / 1000).toFixed(1)} km dari kantor`
-                      : `${Math.round(distanceMeters)}m dari kantor`
-                    : 'GPS Aktif'}
-                </div>
-
-                {/* Tombol Perbarui Lokasi GPS */}
-                <button
-                  type="button"
-                  onClick={() => fetchCurrentGps()}
-                  disabled={gpsLoading}
-                  className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/25 text-[10px] text-white font-semibold backdrop-blur-xs transition cursor-pointer border border-white/20 active:scale-95"
-                  title="Perbarui koordinat lokasi GPS Anda saat ini"
-                >
-                  <RefreshCw className={`w-3 h-3 ${gpsLoading ? 'animate-spin' : ''}`} />
-                  Perbarui Lokasi
-                </button>
-              </div>
-
-              {/* Location Information */}
-              <div className="mt-4">
-                <h3 className="text-sm font-black text-slate-900">
-                  {placementInfo?.companyName || todayAttendance?.placement?.company?.name || 'Area Kantor Mitra DUDI'}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {placementInfo?.companyAddress || todayAttendance?.placement?.company?.address || 'Lokasi kantor fisik mitra industri'}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2 mt-2">
-                  <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                    isOutOfRadius
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : 'bg-[#E6F4EA] text-[#00695C] border-emerald-200'
-                  }`}>
-                    {isOutOfRadius ? (
-                      <>
-                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600" /> Di Luar Radius (
-                        {distanceMeters !== null ? (distanceMeters >= 1000 ? `${(distanceMeters / 1000).toFixed(1)} km` : `${Math.round(distanceMeters)}m`) : '---'})
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Radius Valid (
-                        {distanceMeters !== null ? `${Math.round(distanceMeters)}m` : '0m'})
-                      </>
-                    )}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    Batas Maks. {placementInfo?.radiusMeters || 50}m
-                  </span>
-                </div>
-
-                {gpsError && (
-                  <div className="mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">{gpsError}</p>
-                      <button
-                        type="button"
-                        onClick={() => fetchCurrentGps()}
-                        className="text-[11px] underline font-bold text-amber-900 mt-0.5 hover:text-black cursor-pointer"
-                      >
-                        Coba Dapatkan Lokasi Lagi
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {isOutOfRadius && !gpsError && (
-                  <div className="mt-2.5 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">
-                        Anda berada di luar area kantor ({distanceMeters !== null ? (distanceMeters >= 1000 ? `${(distanceMeters / 1000).toFixed(1)} km` : `${Math.round(distanceMeters)} meter`) : ''}).
-                      </p>
-                      <p className="text-[11px] text-rose-700 mt-0.5">
-                        Tombol presensi terkunci otomatis. Silakan berada di area kantor DUDI untuk melakukan absensi.
-                      </p>
-                    </div>
-                  </div>
-                )}
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Camera className="w-3.5 h-3.5 text-teal-700" /> Verifikasi Wajah (Selfie Live)
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
+                  <Sparkles className="w-3 h-3 text-teal-600" /> Deteksi Kedipan
+                </span>
               </div>
 
               {/* Camera Selfie Verification Component */}
@@ -1143,7 +1258,7 @@ export default function SiswaAbsensiPage() {
           </div>
         )}
 
-        {/* Live Camera Verification Modal */}
+        {/* Live Camera Verification Modal with Blink Liveness & Auto-Capture */}
         {isCameraOpen && (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-slate-900 border border-slate-800 text-white w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
@@ -1151,11 +1266,16 @@ export default function SiswaAbsensiPage() {
               <div className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-800">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center">
-                    <Camera className="w-4 h-4" />
+                    <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">Verifikasi Wajah Langsung (Selfie Live)</h3>
-                    <p className="text-[11px] text-slate-400">Pastikan wajah terlihat jelas & terang di kamera</p>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                      Verifikasi Wajah & Deteksi Kedip
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
+                        Auto-Capture
+                      </span>
+                    </h3>
+                    <p className="text-[11px] text-slate-400">Posisikan wajah di lingkaran, lalu berkedip untuk memotret otomatis</p>
                   </div>
                 </div>
                 <button
@@ -1167,7 +1287,7 @@ export default function SiswaAbsensiPage() {
                 </button>
               </div>
 
-              {/* Viewport / Video Stream with Oval Guide */}
+              {/* Viewport / Video Stream with Liveness Detection Oval */}
               <div className="relative bg-black w-full h-[360px] sm:h-[420px] flex items-center justify-center overflow-hidden">
                 <video
                   ref={videoRef}
@@ -1177,14 +1297,52 @@ export default function SiswaAbsensiPage() {
                   className="w-full h-full object-cover scale-x-[-1]"
                 />
 
-                {/* Face Oval Guideline Overlay */}
+                {/* Shutter Flash Effect */}
+                {showFlash && (
+                  <div className="absolute inset-0 bg-white z-40 animate-out fade-out duration-150 pointer-events-none" />
+                )}
+
+                {/* Dynamic Face Oval Guideline Overlay */}
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <div className="w-48 h-64 sm:w-56 sm:h-72 rounded-[50%] border-2 border-dashed border-teal-400/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] flex items-center justify-center">
-                    <div className="w-full h-full rounded-[50%] border border-teal-300/30"></div>
+                  <div
+                    className={`w-48 h-64 sm:w-56 sm:h-72 rounded-[50%] transition-all duration-300 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] flex items-center justify-center ${
+                      livenessState === 'BLINK_CONFIRMED'
+                        ? 'border-4 border-emerald-400 shadow-[0_0_35px_rgba(52,211,153,0.9)] scale-102'
+                        : livenessState === 'WAITING_FOR_BLINK'
+                        ? 'border-3 border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.5)]'
+                        : 'border-2 border-dashed border-teal-400/60'
+                    }`}
+                  >
+                    <div
+                      className={`w-full h-full rounded-[50%] transition-all duration-300 ${
+                        livenessState === 'BLINK_CONFIRMED'
+                          ? 'bg-emerald-500/10'
+                          : livenessState === 'WAITING_FOR_BLINK'
+                          ? 'bg-emerald-500/5'
+                          : ''
+                      }`}
+                    />
                   </div>
-                  <span className="mt-3 px-3 py-1 rounded-full bg-black/70 backdrop-blur-xs text-[11px] font-semibold text-teal-200 border border-teal-500/30">
-                    Posisikan wajah Anda di dalam lingkaran
-                  </span>
+
+                  {/* Real-time Instructions Pill Under Oval */}
+                  <div className="mt-4 px-4 py-1.5 rounded-full bg-black/85 backdrop-blur-md border border-white/20 shadow-lg flex items-center gap-2">
+                    {livenessState === 'BLINK_CONFIRMED' ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 animate-bounce" />
+                        <span className="text-xs font-bold text-emerald-300">Kedipan terverifikasi! Memotret otomatis...</span>
+                      </>
+                    ) : livenessState === 'WAITING_FOR_BLINK' ? (
+                      <>
+                        <Eye className="w-4 h-4 text-emerald-400 animate-pulse" />
+                        <span className="text-xs font-bold text-emerald-200">Wajah pas! Silakan berkedip satu kali...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-3.5 h-3.5 text-teal-300 animate-pulse" />
+                        <span className="text-xs font-semibold text-slate-200">Posisikan wajah Anda di dalam lingkaran</span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* Loading / Error States */}
@@ -1223,21 +1381,34 @@ export default function SiswaAbsensiPage() {
                   Batal
                 </button>
 
-                {/* Shutter Button */}
-                <button
-                  type="button"
-                  onClick={capturePhoto}
-                  disabled={cameraLoading || !!cameraError}
-                  className="w-14 h-14 rounded-full bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center shadow-lg transition active:scale-95 cursor-pointer border-4 border-slate-800 ring-2 ring-teal-400"
-                  title="Ambil Foto Selfie"
-                >
-                  <div className="w-10 h-10 rounded-full bg-[#00897B] flex items-center justify-center text-white">
-                    <Camera className="w-5 h-5" />
-                  </div>
-                </button>
+                {/* Shutter Button with Auto/Manual Status */}
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={triggerAutoCapture}
+                    disabled={cameraLoading || !!cameraError}
+                    className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition active:scale-95 cursor-pointer border-4 border-slate-800 ring-2 ${
+                      livenessState === 'WAITING_FOR_BLINK' || livenessState === 'BLINK_CONFIRMED'
+                        ? 'bg-emerald-500 hover:bg-emerald-400 ring-emerald-400'
+                        : 'bg-white hover:bg-slate-100 ring-teal-400'
+                    }`}
+                    title={showManualFallback ? 'Jepret Foto Manual' : 'Otomatis memotret saat Anda berkedip'}
+                  >
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white ${
+                      livenessState === 'WAITING_FOR_BLINK' || livenessState === 'BLINK_CONFIRMED'
+                        ? 'bg-emerald-600'
+                        : 'bg-[#00897B]'
+                    }`}>
+                      <Camera className="w-5 h-5" />
+                    </div>
+                  </button>
+                  <span className="text-[10px] text-slate-400 font-medium">
+                    {showManualFallback ? 'Klik untuk jepret manual' : 'Auto-jepret saat berkedip'}
+                  </span>
+                </div>
 
                 <div className="w-14 text-right">
-                  <span className="text-[10px] text-teal-400 font-mono font-bold block">LIVE</span>
+                  <span className="text-[10px] text-emerald-400 font-mono font-bold block">AI LIVE</span>
                 </div>
               </div>
             </div>

@@ -110,8 +110,8 @@ Di bagian ini dijelaskan hubungan antara **fitur di layar web**, **file tampilan
 | **Master Periode PKL** | `frontend/src/app/admin/periode/page.tsx` | `backend/src/controllers/placementController.ts` (`getAllPeriods`, dll)<br>`backend/src/routes/placementRoutes.ts` | `internship_periods` |
 | **Penempatan PKL Siswa** | `frontend/src/app/admin/penempatan/page.tsx` | `backend/src/controllers/placementController.ts`<br>`backend/src/routes/placementRoutes.ts` | `placements`, `students`, `companies`, `teachers` |
 | **Presensi / Absensi Siswa** | `frontend/src/app/siswa/absensi/page.tsx` | `backend/src/controllers/attendanceController.ts`<br>`backend/src/routes/attendanceRoutes.ts` | `attendance`, `placements` |
-| **Kamera Selfie Wajah Live** | `frontend/src/app/siswa/absensi/page.tsx` (Kamera Stream Langsung WebRTC / Web API) | Pengambilan foto wajib lewat stream kamera aktif (anti-unggah galeri), konversi canvas to Blob/File real-time | `attendance.attachment` |
-| **Radar Lokasi & Kunci Geofencing** | `frontend/src/app/siswa/absensi/page.tsx` (Komponen Radar Geofence Dinamis) | Validasi radius real-time dengan rumus *Haversine* di sisi frontend dan backend, tombol presensi terkunci otomatis di luar radius DUDI | `companies` (`latitude`, `longitude`, `radiusMeter`), `system_settings` |
+| **Kamera Selfie Wajah Live & Blink Liveness** | `frontend/src/app/siswa/absensi/page.tsx` (Kamera Stream WebRTC + Deteksi Kedipan Mata) | Pengambilan foto wajib lewat stream kamera aktif (anti-unggah galeri), deteksi kedipan mata manusia (*blink liveness detection*) real-time dengan auto-capture instan, audio chime & flash effect, serta opsi tombol cadangan manual | `attendance.attachment` |
+| **Peta Presensi Interaktif & Geofencing** | `frontend/src/components/AttendanceMap.tsx`<br>`frontend/src/app/siswa/absensi/page.tsx` | Peta Leaflet interaktif (OpenStreetMap) menampilkan pin DUDI, lingkaran radius geofence dinamis (hijau/merah), pin posisi GPS siswa, garis jalur pemandu keluar radius, tombol navigasi cepat (Posisi Saya / Kantor), dan validasi jarak *Haversine* | `companies` (`latitude`, `longitude`, `radiusMeter`), `system_settings` |
 | **Input Jurnal Harian Siswa** | `frontend/src/app/siswa/jurnal/page.tsx` | `backend/src/controllers/journalController.ts`<br>`backend/src/routes/journalRoutes.ts`<br>`backend/src/middleware/upload.ts` | `daily_journals`, `journal_attachments` |
 | **Review Jurnal (Guru)** | `frontend/src/app/guru/review-jurnal/[id]/page.tsx`<br>`frontend/src/app/guru/review-jurnal/page.tsx` | `backend/src/controllers/journalController.ts` (`reviewJournal`) | `daily_journals`, `notifications` |
 | **Review Jurnal (Industri)** | `frontend/src/app/industri/jurnal/page.tsx` | `backend/src/controllers/journalController.ts` (`reviewJournal`) | `daily_journals`, `notifications` |
@@ -156,6 +156,7 @@ SistemManagemanPkl/
 │       │   ├── globals.css       # Konfigurasi gaya CSS global dan token tema
 │       │   └── layout.tsx        # Pembungkus layout utama halaman web
 │       ├── components/           # Komponen UI yang dapat digunakan kembali
+│       │   ├── AttendanceMap.tsx # Peta interaktif Leaflet untuk radius kantor DUDI & posisi GPS siswa
 │       │   ├── common/           # Logo, Toast Notifikasi, Badge status
 │       │   └── layout/           # Navbar atas, Sidebar navigasi, DashboardLayout
 │       └── lib/                  # Helper fungsi API, context auth, context notifikasi
