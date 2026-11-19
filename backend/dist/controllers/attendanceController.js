@@ -210,7 +210,10 @@ export const checkIn = async (req, res) => {
         const existing = await getTodayAttendanceRecord(req.user.studentId);
         // Rule 1: If student already submitted leave (IZIN/SAKIT) today, block check-in
         if (existing && (existing.status === AttendanceStatus.IZIN || existing.status === AttendanceStatus.SAKIT)) {
-            res.status(400).json({ success: false, message: 'Anda telah mengajukan izin/sakit hari ini, tidak dapat melakukan absen masuk.' });
+            res.status(400).json({
+                success: false,
+                message: `Status kehadiran Anda hari ini adalah "${existing.status}". Anda tidak dapat melakukan absen masuk karena telah tercatat izin/sakit.`,
+            });
             return;
         }
         // Rule 2: If student already checked in today, block repeated check-in
@@ -315,9 +318,20 @@ export const checkOut = async (req, res) => {
             return;
         }
         const attendance = await getTodayAttendanceRecord(req.user.studentId);
-        // Absen pulang requires student to have checked in first and not be on IZIN/SAKIT
-        if (!attendance || !attendance.checkInTime || attendance.status === AttendanceStatus.IZIN || attendance.status === AttendanceStatus.SAKIT) {
-            res.status(400).json({ success: false, message: 'Anda belum melakukan absen masuk hari ini. Absen pulang hanya dapat dilakukan setelah absen masuk.' });
+        // Rule 1: If student is on IZIN/SAKIT today, block check-out
+        if (attendance && (attendance.status === AttendanceStatus.IZIN || attendance.status === AttendanceStatus.SAKIT)) {
+            res.status(400).json({
+                success: false,
+                message: `Status kehadiran Anda hari ini adalah "${attendance.status}". Anda tidak dapat melakukan absen pulang karena tercatat izin/sakit.`,
+            });
+            return;
+        }
+        // Rule 2: Absen pulang requires student to have checked in first
+        if (!attendance || !attendance.checkInTime) {
+            res.status(400).json({
+                success: false,
+                message: 'Anda belum melakukan absen masuk hari ini. Absen pulang hanya dapat dilakukan setelah absen masuk.',
+            });
             return;
         }
         if (attendance.checkOutTime) {
@@ -388,6 +402,38 @@ export const submitLeave = async (req, res) => {
         const records = [];
         const cur = new Date(validStart.getFullYear(), validStart.getMonth(), validStart.getDate());
         const last = new Date(validEnd.getFullYear(), validEnd.getMonth(), validEnd.getDate());
+        // 1. PRE-FLIGHT VALIDATION: Pastikan tidak ada tanggal dalam rentang izin yang sudah tercatat HADIR/TERLAMBAT
+        // Siswa yang sudah hadir tidak boleh mengajukan izin/sakit di hari yang sama, dan presensi hadir tidak boleh hilang!
+        const checkCur = new Date(validStart.getFullYear(), validStart.getMonth(), validStart.getDate());
+        let checkCount = 0;
+        while (checkCur <= last && checkCount < 30) {
+            const startOfDay = new Date(checkCur.getFullYear(), checkCur.getMonth(), checkCur.getDate(), 0, 0, 0, 0);
+            const endOfDay = new Date(checkCur.getFullYear(), checkCur.getMonth(), checkCur.getDate(), 23, 59, 59, 999);
+            const existingRecord = await prisma.attendance.findFirst({
+                where: {
+                    studentId: req.user.studentId,
+                    date: {
+                        gte: startOfDay,
+                        lte: endOfDay,
+                    },
+                },
+            });
+            if (existingRecord) {
+                // Jika sudah memiliki checkInTime atau berstatus HADIR / TERLAMBAT, tolak pengajuan!
+                if (existingRecord.checkInTime ||
+                    existingRecord.status === AttendanceStatus.HADIR ||
+                    existingRecord.status === AttendanceStatus.TERLAMBAT) {
+                    const dateFormatted = `${String(checkCur.getDate()).padStart(2, '0')}/${String(checkCur.getMonth() + 1).padStart(2, '0')}/${checkCur.getFullYear()}`;
+                    res.status(400).json({
+                        success: false,
+                        message: `Pengajuan ${status} ditolak. Anda sudah melakukan presensi kehadiran (${existingRecord.status}) pada tanggal ${dateFormatted}. Presensi hadir tidak dapat diganti dengan izin/sakit.`,
+                    });
+                    return;
+                }
+            }
+            checkCur.setDate(checkCur.getDate() + 1);
+            checkCount++;
+        }
         let count = 0;
         while (cur <= last && count < 30) {
             const year = cur.getFullYear();
@@ -407,6 +453,14 @@ export const submitLeave = async (req, res) => {
                 },
             });
             if (existing) {
+                // Perlindungan ganda: Jangan pernah menimpa HADIR/TERLAMBAT atau kehadiran ber-checkInTime
+                if (existing.checkInTime ||
+                    existing.status === AttendanceStatus.HADIR ||
+                    existing.status === AttendanceStatus.TERLAMBAT) {
+                    cur.setDate(cur.getDate() + 1);
+                    count++;
+                    continue;
+                }
                 const updated = await prisma.attendance.update({
                     where: { id: existing.id },
                     data: {
