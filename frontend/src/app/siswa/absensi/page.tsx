@@ -68,7 +68,7 @@ export default function SiswaAbsensiPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<'presensi' | 'riwayat'>('presensi');
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: 'success' | 'error' | 'warning' | 'info'; text: string } | null>(null);
 
   // Status GPS & Geofencing Riil
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -510,6 +510,13 @@ export default function SiswaAbsensiPage() {
   }, []);
 
   const handleOpenLeave = () => {
+    if (hasCheckedIn) {
+      setMessage({
+        type: 'warning',
+        text: 'Presensi kehadiran hari ini telah tercatat (HADIR). Anda tidak dapat mengajukan izin atau sakit pada hari yang sama.',
+      });
+      return;
+    }
     const today = new Date().toISOString().split('T')[0];
     setStartDate(today);
     setEndDate(today);
@@ -610,6 +617,15 @@ export default function SiswaAbsensiPage() {
     e.preventDefault();
     if (!leaveReason.trim()) {
       setMessage({ type: 'error', text: 'Alasan ketidakhadiran wajib diisi.' });
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (hasCheckedIn && startDate <= todayStr && todayStr <= endDate) {
+      setMessage({
+        type: 'error',
+        text: 'Pengajuan ditolak. Anda sudah melakukan presensi HADIR hari ini, tidak dapat mengajukan izin atau sakit.',
+      });
       return;
     }
 
@@ -867,20 +883,42 @@ export default function SiswaAbsensiPage() {
                   }}
                   disabled={hasCheckedIn || isLeaveToday}
                   className={`w-full mt-4 p-4 rounded-2xl border-2 border-dashed transition flex flex-col items-center justify-center text-center ${
-                    hasCheckedIn || isLeaveToday
-                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                    isLeaveToday
+                      ? 'border-rose-200 bg-rose-50/50 text-rose-800 cursor-not-allowed'
+                      : hasCheckedIn
+                      ? 'border-emerald-200 bg-emerald-50/40 text-emerald-900 cursor-not-allowed'
                       : 'border-teal-300 hover:border-teal-500 bg-teal-50/40 hover:bg-teal-50/70 cursor-pointer group active:scale-98'
                   }`}
                 >
-                  <div className="w-11 h-11 rounded-2xl bg-[#00695C] text-white flex items-center justify-center mb-2 shadow-xs group-hover:scale-105 transition">
-                    <Camera className="w-5 h-5" />
+                  <div
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center mb-2 shadow-xs transition ${
+                      isLeaveToday
+                        ? 'bg-rose-100 text-rose-700'
+                        : hasCheckedIn
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-[#00695C] text-white group-hover:scale-105'
+                    }`}
+                  >
+                    {isLeaveToday ? (
+                      <Lock className="w-5 h-5" />
+                    ) : hasCheckedIn ? (
+                      <CheckCircle2 className="w-5 h-5" />
+                    ) : (
+                      <Camera className="w-5 h-5" />
+                    )}
                   </div>
                   <span className="text-xs font-black text-slate-900">
-                    {hasCheckedIn ? 'Presensi Hari Ini Selesai' : 'Buka Kamera & Verifikasi Wajah'}
+                    {isLeaveToday
+                      ? `Status Hari Ini: ${todayAttendance.status === 'SAKIT' ? 'Sakit' : 'Izin'}`
+                      : hasCheckedIn
+                      ? 'Presensi Hari Ini Selesai'
+                      : 'Buka Kamera & Verifikasi Wajah'}
                   </span>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    {hasCheckedIn
-                      ? 'Kehadiran telah tercatat'
+                    {isLeaveToday
+                      ? `Anda sedang berstatus ${todayAttendance.status === 'SAKIT' ? 'sakit' : 'izin'}. Kamera presensi dinonaktifkan.`
+                      : hasCheckedIn
+                      ? 'Kehadiran telah tercatat. Pengajuan sakit/izin dinonaktifkan.'
                       : 'Wajib foto wajah langsung menggunakan kamera HP / webcam (Live)'}
                   </p>
                 </button>
@@ -955,17 +993,55 @@ export default function SiswaAbsensiPage() {
             </div>
 
             {/* Quick Link to Pengajuan Izin / Sakit */}
-            <button
-              type="button"
-              onClick={handleOpenLeave}
-              className="w-full p-4 rounded-2xl border-2 border-teal-200/90 bg-white hover:bg-teal-50/50 transition flex items-center justify-between text-xs font-bold text-[#00695C] cursor-pointer shadow-xs active:scale-98"
-            >
-              <div className="flex items-center gap-2">
-                <PlusCircle className="w-4 h-4 text-[#00897B]" />
-                <span>Berhalangan hadir? Ajukan Izin atau Sakit di sini</span>
+            {hasCheckedIn ? (
+              <div className="w-full p-4 rounded-2xl border border-emerald-200/90 bg-emerald-50/70 flex items-center justify-between text-xs shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0 shadow-2xs">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-emerald-950 block">Presensi Hadir Terverifikasi</span>
+                    <span className="text-[11px] text-emerald-700 block mt-0.5">
+                      Pengajuan izin/sakit hari ini dikunci karena Anda sudah hadir
+                    </span>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 bg-white text-emerald-800 text-[10px] font-bold rounded-lg border border-emerald-200 shrink-0">
+                  HADIR
+                </span>
               </div>
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            ) : isLeaveToday ? (
+              <div className="w-full p-4 rounded-2xl border border-rose-200/90 bg-rose-50/70 flex items-center justify-between text-xs shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
+                    {todayAttendance?.status === 'SAKIT' ? '🏥' : '📝'}
+                  </div>
+                  <div>
+                    <span className="font-bold text-rose-950 block">
+                      Status Hari Ini: {todayAttendance?.status === 'SAKIT' ? 'Sakit' : 'Izin Khusus'}
+                    </span>
+                    <span className="text-[11px] text-rose-700 block mt-0.5">
+                      Presensi masuk & pulang terkunci otomatis
+                    </span>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 bg-white text-rose-800 text-[10px] font-bold rounded-lg border border-rose-200 shrink-0">
+                  {todayAttendance?.status}
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleOpenLeave}
+                className="w-full p-4 rounded-2xl border-2 border-teal-200/90 bg-white hover:bg-teal-50/50 transition flex items-center justify-between text-xs font-bold text-[#00695C] cursor-pointer shadow-xs active:scale-98"
+              >
+                <div className="flex items-center gap-2">
+                  <PlusCircle className="w-4 h-4 text-[#00897B]" />
+                  <span>Berhalangan hadir? Ajukan Izin atau Sakit di sini</span>
+                </div>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {/* Right Column: Riwayat Presensi (Visible when activeTab === 'riwayat' on mobile, or always on desktop) */}
@@ -1228,6 +1304,21 @@ export default function SiswaAbsensiPage() {
                   )}
                 </div>
 
+                {/* Conflict warning if student already checked in today */}
+                {hasCheckedIn &&
+                  startDate <= new Date().toISOString().split('T')[0] &&
+                  new Date().toISOString().split('T')[0] <= endDate && (
+                    <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-800">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="leading-snug">
+                        <p className="font-bold">Presensi Hari Ini Telah Tercatat</p>
+                        <p className="text-[11px] text-rose-700 mt-0.5">
+                          Anda sudah melakukan presensi kehadiran (HADIR) hari ini. Pengajuan izin atau sakit tidak dapat mencakup tanggal hari ini.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                 {/* Verifikasi Pembimbing & Guru note */}
                 <div className="p-3 rounded-2xl bg-teal-50/60 border border-teal-100 flex items-start gap-2.5 text-xs">
                   <ShieldCheck className="w-4 h-4 text-[#00897B] mt-0.5 shrink-0" />
@@ -1239,7 +1330,12 @@ export default function SiswaAbsensiPage() {
                 {/* Submit button */}
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={
+                    submitting ||
+                    (hasCheckedIn &&
+                      startDate <= new Date().toISOString().split('T')[0] &&
+                      new Date().toISOString().split('T')[0] <= endDate)
+                  }
                   className="w-full py-3.5 px-4 bg-[#00695C] hover:bg-[#004D40] text-white rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 active:scale-98"
                 >
                   {submitting && <Clock className="w-4 h-4 animate-spin" />}
