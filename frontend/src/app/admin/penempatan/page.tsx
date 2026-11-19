@@ -470,12 +470,12 @@ export default function AdminPenempatanPage() {
                             <span className="text-slate-400 italic text-[11px]">Belum ditentukan</span>
                           )}
                         </td>
-                        <td className="px-6 py-4 text-slate-600 font-medium">
+                        <td className="px-6 py-4 text-slate-600 font-medium whitespace-nowrap">
                           {p.period?.academicYear || '-'}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-6 py-4 whitespace-nowrap">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-black border ${
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                               p.status === 'BERJALAN'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : p.status === 'SELESAI'
@@ -483,10 +483,19 @@ export default function AdminPenempatanPage() {
                                 : 'bg-slate-100 text-slate-700 border-slate-200'
                             }`}
                           >
-                            ● {p.status}
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                p.status === 'BERJALAN'
+                                  ? 'bg-emerald-500'
+                                  : p.status === 'SELESAI'
+                                  ? 'bg-teal-500'
+                                  : 'bg-slate-400'
+                              }`}
+                            />
+                            {p.status}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-right space-x-1">
+                        <td className="px-6 py-4 text-right space-x-1 whitespace-nowrap">
                           <a
                             href={`/laporan/cetak/${p.id}`}
                             target="_blank"

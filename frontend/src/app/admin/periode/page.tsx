@@ -175,7 +175,7 @@ export default function AdminPeriodePage() {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide border ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold tracking-wide border whitespace-nowrap ${
                           isActive
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : isPrep
@@ -183,7 +183,12 @@ export default function AdminPeriodePage() {
                             : 'bg-slate-100 text-slate-700 border-slate-200'
                         }`}
                       >
-                        ● {p.status}
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isActive ? 'bg-emerald-500' : isPrep ? 'bg-amber-500' : 'bg-slate-400'
+                          }`}
+                        />
+                        {p.status}
                       </span>
                       <span className="text-xs font-black text-[#00695C] bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200/50">
                         TA {p.academicYear}

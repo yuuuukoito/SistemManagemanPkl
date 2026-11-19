@@ -128,8 +128,9 @@ export default function SiswaProfilPage() {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-teal-300/80 text-[11px]">Status:</span>
-                    <span className="text-emerald-300 font-bold text-[11px]">
-                      ● {placement ? 'Terverifikasi Aktif' : 'Menunggu Penempatan'}
+                    <span className="inline-flex items-center gap-1.5 text-emerald-300 font-bold text-[11px] whitespace-nowrap">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                      {placement ? 'Terverifikasi Aktif' : 'Menunggu Penempatan'}
                     </span>
                   </div>
                 </div>

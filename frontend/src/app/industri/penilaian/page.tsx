@@ -498,8 +498,9 @@ export default function IndustriPenilaianPage() {
                               ✓ Nilai Tersimpan
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                              ● Draf / Belum Disimpan
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                              Draf / Belum Disimpan
                             </span>
                           )}
                         </div>

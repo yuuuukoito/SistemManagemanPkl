@@ -292,8 +292,9 @@ export default function IndustriDashboardPage() {
                             <p className="text-[10px] text-slate-400">{new Date(j.date).toLocaleDateString('id-ID')}</p>
                           </div>
                         </div>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          ● Menunggu Acc
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                          Menunggu Acc
                         </span>
                       </div>
                       <p className="text-xs text-slate-800 font-semibold leading-relaxed line-clamp-2">{j.activity}</p>

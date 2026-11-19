@@ -191,12 +191,29 @@ export default function IndustriAbsensiPage() {
                             {item.checkOutTime ? formatTime(item.checkOutTime) : <span className="text-amber-600 text-[11px]">Belum Pulang</span>}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold inline-block ${
-                            isHadir ? 'bg-emerald-100 text-emerald-800' :
-                            isLate ? 'bg-amber-100 text-amber-800' :
-                            isIzin ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'
-                          }`}>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                              isHadir
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : isLate
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : isIzin
+                                ? 'bg-sky-50 text-sky-800 border-sky-200'
+                                : 'bg-rose-50 text-rose-800 border-rose-200'
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                isHadir
+                                  ? 'bg-emerald-500'
+                                  : isLate
+                                  ? 'bg-amber-500'
+                                  : isIzin
+                                  ? 'bg-sky-500'
+                                  : 'bg-rose-500'
+                              }`}
+                            />
                             {item.status}
                           </span>
                         </td>

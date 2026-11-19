@@ -321,8 +321,8 @@ export default function SiswaJurnalPage() {
     }
     if (isDraft) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-          ● Draf
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span> Draf
         </span>
       );
     }
@@ -482,7 +482,7 @@ export default function SiswaJurnalPage() {
                   : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              ● Disetujui ({approvedCount})
+              Disetujui ({approvedCount})
             </button>
             <button
               type="button"
@@ -493,7 +493,7 @@ export default function SiswaJurnalPage() {
                   : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              ● Menunggu ({pendingCount})
+              Menunggu ({pendingCount})
             </button>
             <button
               type="button"
@@ -504,7 +504,7 @@ export default function SiswaJurnalPage() {
                   : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
               }`}
             >
-              ● Revisi ({revisionCount})
+              Revisi ({revisionCount})
             </button>
             {draftCount > 0 && (
               <button
@@ -516,7 +516,7 @@ export default function SiswaJurnalPage() {
                     : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                ● Draf ({draftCount})
+                Draf ({draftCount})
               </button>
             )}
           </div>

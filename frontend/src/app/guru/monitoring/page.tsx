@@ -203,7 +203,7 @@ export default function GuruMonitoringPage() {
 
                   <div className="flex items-center gap-2">
                     <span
-                      className={`px-3 py-1 rounded-full text-[10px] font-black border ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                         m.statusFlag === 'NORMAL'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : m.statusFlag === 'PERLU_REVIEW'
@@ -211,7 +211,16 @@ export default function GuruMonitoringPage() {
                           : 'bg-rose-50 text-rose-700 border-rose-200'
                       }`}
                     >
-                      ● Kondisi: {m.statusFlag}
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          m.statusFlag === 'NORMAL'
+                            ? 'bg-emerald-500'
+                            : m.statusFlag === 'PERLU_REVIEW'
+                            ? 'bg-amber-500'
+                            : 'bg-rose-500'
+                        }`}
+                      />
+                      Kondisi: {m.statusFlag}
                     </span>
                     <button
                       onClick={() => handleDelete(m.id)}

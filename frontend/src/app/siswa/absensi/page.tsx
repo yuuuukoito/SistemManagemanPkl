@@ -979,13 +979,13 @@ export default function SiswaAbsensiPage() {
                       : 'text-slate-400'
                   }`}>
                     {todayAttendance?.status === 'SAKIT'
-                      ? '● Sakit'
+                      ? 'Sakit'
                       : todayAttendance?.status === 'IZIN'
-                      ? '● Izin'
+                      ? 'Izin'
                       : todayAttendance?.status === 'TERLAMBAT'
-                      ? '● Terlambat'
+                      ? 'Terlambat'
                       : hasCheckedIn
-                      ? '● Hadir'
+                      ? 'Hadir'
                       : 'Belum Hadir'}
                   </b>
                 </div>

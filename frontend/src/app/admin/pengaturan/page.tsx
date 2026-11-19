@@ -373,7 +373,7 @@ export default function AdminPengaturanPage() {
               >
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>
-                    ● {c.name} ({c.placements?.length || 0} Siswa)
+                    {c.name} ({c.placements?.length || 0} Siswa)
                   </option>
                 ))}
               </select>
@@ -397,8 +397,9 @@ export default function AdminPengaturanPage() {
                     Berlaku untuk seluruh siswa yang ditempatkan pada {selectedCompany?.name}.
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200 uppercase">
-                  ● {selectedCompany?.name?.split(' ')[0] || 'DUDI'} AKTIF
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#E6F4EA] text-[#00695C] border border-emerald-200 uppercase whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                  {selectedCompany?.name?.split(' ')[0] || 'DUDI'} AKTIF
                 </span>
               </div>
 

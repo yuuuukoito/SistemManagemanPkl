@@ -78,20 +78,22 @@ export default function GuruDashboardPage() {
     }
     if (att.status === 'SAKIT') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-          ● Sakit (Surat)
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+          Sakit (Surat)
         </span>
       );
     }
     if (att.status === 'IZIN') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-          ● Izin
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0"></span>
+          Izin
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
         {att.status}
       </span>
     );
@@ -275,8 +277,9 @@ export default function GuruDashboardPage() {
                             <p className="text-[10px] text-slate-400">{new Date(j.date).toLocaleDateString('id-ID')}</p>
                           </div>
                         </div>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          ● Menunggu
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                          Menunggu
                         </span>
                       </div>
                       <p className="text-xs text-slate-800 font-medium leading-relaxed line-clamp-2">{j.activity}</p>
