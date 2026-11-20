@@ -123,7 +123,7 @@ export default function IndustriAbsensiPage() {
           <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
             <button
               onClick={() => setStatusFilter('')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 statusFilter === ''
                   ? 'bg-[#00695C] text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -133,19 +133,19 @@ export default function IndustriAbsensiPage() {
             </button>
             <button
               onClick={() => setStatusFilter('HADIR')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 statusFilter === 'HADIR'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              Hadir
+              Hadir Tepat
             </button>
             <button
               onClick={() => setStatusFilter('TERLAMBAT')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 statusFilter === 'TERLAMBAT'
-                  ? 'bg-amber-600 text-white shadow-xs'
+                  ? 'bg-amber-500 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -153,9 +153,9 @@ export default function IndustriAbsensiPage() {
             </button>
             <button
               onClick={() => setStatusFilter('IZIN')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 statusFilter === 'IZIN'
-                  ? 'bg-teal-700 text-white shadow-xs'
+                  ? 'bg-teal-600 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -276,11 +276,11 @@ export default function IndustriAbsensiPage() {
                             >
                               {isIzin ? (
                                 <>
-                                  <FileText className="w-3.5 h-3.5" /> Surat Izin/Sakit
+                                  <FileText className="w-3.5 h-3.5" /> Lihat Surat Sakit
                                 </>
                               ) : (
                                 <>
-                                  <Camera className="w-3.5 h-3.5" /> Foto Selfie
+                                  <Camera className="w-3.5 h-3.5" /> Lihat Foto Selfie
                                 </>
                               )}
                             </button>

@@ -110,12 +110,12 @@ export default function IndustriJurnalPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Logbook Kegiatan Siswa Magang
+              Review Logbook Siswa
             </h1>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-3.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200/80 text-[#00695C] text-xs font-bold flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5" /> {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+              <Calendar className="w-3.5 h-3.5" /> Hari Ini: {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function IndustriJurnalPage() {
               <BookOpen className="w-4 h-4 text-teal-600" />
             </div>
             <div className="text-2xl font-black text-slate-900">{totalCount}</div>
-            <p className="text-[10px] text-slate-400 mt-0.5">Total jurnal kegiatan</p>
+            <p className="text-[10px] text-slate-400 mt-0.5">Total jurnal</p>
           </div>
 
           <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 shadow-xs">
@@ -137,7 +137,7 @@ export default function IndustriJurnalPage() {
               <Clock className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-2xl font-black text-amber-800 font-mono">{pendingCount}</div>
-            <p className="text-[10px] text-amber-600 mt-0.5 font-semibold">Perlu validasi mentor</p>
+            <p className="text-[10px] text-amber-600 mt-0.5 font-semibold">Perlu review</p>
           </div>
 
           <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 shadow-xs">
@@ -146,7 +146,7 @@ export default function IndustriJurnalPage() {
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl font-black text-emerald-800 font-mono">{approvedCount}</div>
-            <p className="text-[10px] text-emerald-600 mt-0.5 font-semibold">Tervalidasi DUDI</p>
+            <p className="text-[10px] text-emerald-600 mt-0.5 font-semibold">Telah disetujui</p>
           </div>
 
           <div className="bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 shadow-xs">
@@ -155,7 +155,7 @@ export default function IndustriJurnalPage() {
               <AlertTriangle className="w-4 h-4 text-rose-600" />
             </div>
             <div className="text-2xl font-black text-rose-800 font-mono">{revisionCount}</div>
-            <p className="text-[10px] text-rose-600 mt-0.5 font-semibold">Menunggu perbaikan</p>
+            <p className="text-[10px] text-rose-600 mt-0.5 font-semibold">Perlu perbaikan</p>
           </div>
         </div>
 
