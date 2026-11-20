@@ -76,6 +76,7 @@ export default function SiswaAbsensiPage() {
   const [gpsLoading, setGpsLoading] = useState<boolean>(true);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [isOutOfRadius, setIsOutOfRadius] = useState<boolean>(false);
+  const watchIdRef = useRef<number | null>(null);
 
   // Kamera Langsung Real-time (Anti-Galeri)
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
@@ -464,6 +465,55 @@ export default function SiswaAbsensiPage() {
     );
   };
 
+  // Pantau pergerakan lokasi siswa secara real-time saat menuju area kantor DUDI
+  const startWatchingGps = (targetLat?: number, targetLng?: number, targetRadius?: number) => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
+
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
+    const tLat = targetLat ?? placementInfo?.targetLatitude ?? -7.782914;
+    const tLng = targetLng ?? placementInfo?.targetLongitude ?? 110.37521;
+    const tRadius = targetRadius ?? placementInfo?.radiusMeters ?? 50;
+
+    try {
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          const cLat = pos.coords.latitude;
+          const cLng = pos.coords.longitude;
+          setUserCoords({ lat: cLat, lng: cLng });
+
+          const dist = calculateDistance(cLat, cLng, tLat, tLng);
+          setDistanceMeters(dist);
+          setIsOutOfRadius(dist > tRadius);
+          setGpsLoading(false);
+        },
+        (err) => {
+          console.warn('Geolocation watchPosition error:', err);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 3000,
+        }
+      );
+    } catch (e) {
+      console.warn('Failed to start watchPosition:', e);
+    }
+  };
+
+  // Bersihkan pemantau GPS saat keluar halaman
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
@@ -488,8 +538,10 @@ export default function SiswaAbsensiPage() {
           const p = (resToday as any).placement;
           setPlacementInfo(p);
           fetchCurrentGps(p.targetLatitude, p.targetLongitude, p.radiusMeters);
+          startWatchingGps(p.targetLatitude, p.targetLongitude, p.radiusMeters);
         } else {
           fetchCurrentGps();
+          startWatchingGps();
         }
       }
       if (resList.success && Array.isArray(resList.data)) {
@@ -821,7 +873,10 @@ export default function SiswaAbsensiPage() {
               userCoords={userCoords}
               isOutOfRadius={isOutOfRadius}
               distanceMeters={distanceMeters}
-              onRefreshGps={() => fetchCurrentGps()}
+              onRefreshGps={() => {
+                fetchCurrentGps(placementInfo?.targetLatitude, placementInfo?.targetLongitude, placementInfo?.radiusMeters);
+                startWatchingGps(placementInfo?.targetLatitude, placementInfo?.targetLongitude, placementInfo?.radiusMeters);
+              }}
               gpsLoading={gpsLoading}
             />
 
