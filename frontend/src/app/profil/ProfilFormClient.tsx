@@ -17,6 +17,8 @@ import {
   AlertCircle,
   Laptop,
   LogOut,
+  Building2,
+  Info,
 } from 'lucide-react';
 
 interface ProfilFormClientProps {
@@ -151,8 +153,9 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
             </span>
 
             {companyName && (
-              <span className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-xl border border-teal-200 mt-2">
-                🏢 {companyName}
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-xl border border-teal-200 mt-2">
+                <Building2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                <span>{companyName}</span>
               </span>
             )}
 
@@ -295,10 +298,13 @@ export const ProfilFormClient: React.FC<ProfilFormClientProps> = ({ initialUser 
                       className="w-full pl-10 pr-4 py-2.5 text-xs border border-slate-200 rounded-2xl focus:outline-none focus:border-teal-600 font-mono text-slate-800"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-1">
-                    {user?.role === 'SUPER_ADMIN'
-                      ? '💡 Nomor ini otomatis muncul di halaman login untuk layanan bantuan lupa sandi & kendala akun siswa/guru.'
-                      : '💡 Nomor kontak resmi untuk koordinasi kegiatan PKL, pembimbingan, dan notifikasi sistem.'}
+                  <p className="text-[10px] text-slate-400 mt-1 flex items-start gap-1">
+                    <Info className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5" />
+                    <span>
+                      {user?.role === 'SUPER_ADMIN'
+                        ? 'Nomor ini otomatis muncul di halaman login untuk layanan bantuan lupa sandi & kendala akun siswa/guru.'
+                        : 'Nomor kontak resmi untuk koordinasi kegiatan PKL, pembimbingan, dan notifikasi sistem.'}
+                    </span>
                   </p>
                 </div>
               </div>

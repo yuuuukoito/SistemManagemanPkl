@@ -84,7 +84,7 @@ export function AttendanceMap({
               <span>Area Presensi DUDI</span>
             </div>
             <div style="width:36px;height:36px;background:linear-gradient(135deg, #059669, #004D40);border:3px solid #ffffff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 4px 14px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">
-              <div style="transform:rotate(45deg);color:#ffffff;font-size:16px;line-height:1;font-weight:900;">🏢</div>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(45deg);"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><path d="M9 22v-4h6v4"></path><path d="M8 6h.01"></path><path d="M16 6h.01"></path><path d="M8 10h.01"></path><path d="M16 10h.01"></path><path d="M8 14h.01"></path><path d="M16 14h.01"></path></svg>
             </div>
           </div>
         `,
@@ -95,7 +95,7 @@ export function AttendanceMap({
       const compMarker = L.marker([cLat, cLng], { icon: companyIcon }).addTo(map);
       compMarker.bindPopup(`
         <div style="font-family:sans-serif;font-size:12px;line-height:1.4;">
-          <b style="color:#004D40;font-size:13px;display:block;">🏢 ${companyName}</b>
+          <b style="color:#004D40;font-size:13px;display:block;">${companyName}</b>
           <span style="color:#64748b;font-size:11px;display:block;margin-top:2px;">${companyAddress}</span>
           <span style="color:#00897B;font-weight:bold;font-size:11px;display:block;margin-top:4px;">Radius Presensi: ${radiusMeters} Meter</span>
         </div>
@@ -181,7 +181,7 @@ export function AttendanceMap({
                 <span>Posisi Anda</span>
               </div>
               <div style="width:34px;height:34px;background:linear-gradient(135deg, #0284c7, #0369a1);border:3px solid #ffffff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 4px 14px rgba(2,132,199,0.45);display:flex;align-items:center;justify-content:center;">
-                <div style="transform:rotate(45deg);color:#ffffff;font-size:16px;line-height:1;">📍</div>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(45deg);"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>
               </div>
             </div>
           `,
@@ -194,7 +194,7 @@ export function AttendanceMap({
           userMarkerRef.current.setIcon(userPinIcon);
           userMarkerRef.current.setPopupContent(`
             <div style="font-family:sans-serif;font-size:12px;">
-              <b style="color:#0284c7;display:block;">📍 Posisi Anda Saat Ini</b>
+              <b style="color:#0284c7;display:block;">Posisi Anda Saat Ini</b>
               <span style="font-size:11px;color:#475569;">Jarak ke kantor: <b>${distLabel}</b></span>
             </div>
           `);
@@ -202,7 +202,7 @@ export function AttendanceMap({
           const uMarker = L.marker([uLat, uLng], { icon: userPinIcon }).addTo(map);
           uMarker.bindPopup(`
             <div style="font-family:sans-serif;font-size:12px;">
-              <b style="color:#0284c7;display:block;">📍 Posisi Anda Saat Ini</b>
+              <b style="color:#0284c7;display:block;">Posisi Anda Saat Ini</b>
               <span style="font-size:11px;color:#475569;">Jarak ke kantor: <b>${distLabel}</b></span>
             </div>
           `);
@@ -235,8 +235,8 @@ export function AttendanceMap({
         const midIcon = L.divIcon({
           className: 'custom-dist-midpoint',
           html: `
-            <div style="background:#ffffff;border:1.5px solid #00897B;color:#004D40;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,0.18);white-space:nowrap;display:flex;align-items:center;gap:3px;transform:translate(-50%, -50%);">
-              <span>🎯</span>
+            <div style="background:#ffffff;border:1.5px solid #00897B;color:#004D40;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,0.18);white-space:nowrap;display:flex;align-items:center;gap:4px;transform:translate(-50%, -50%);">
+              <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#00897B;"></span>
               <span>Arah Presensi: <b>${distLabel || `${Math.round(distanceMeters || 0)}m`}</b></span>
             </div>
           `,
@@ -392,13 +392,13 @@ export function AttendanceMap({
         {/* Legend in corner */}
         <div className="absolute bottom-2 left-2 z-10 pointer-events-none hidden sm:flex items-center gap-2.5 px-2.5 py-1 rounded-xl bg-white/95 backdrop-blur-xs text-[10px] text-slate-700 border border-slate-200 shadow-sm font-semibold">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#00897B] inline-block"></span> 🏢 Kantor DUDI
+            <span className="w-2.5 h-2.5 rounded-full bg-[#00897B] inline-block"></span> Kantor DUDI
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span> 📍 Posisi Anda
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span> Posisi Anda
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-emerald-600 bg-emerald-500/25 inline-block"></span> 🟢 Lingkaran Presensi ({radiusMeters}m)
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-emerald-600 bg-emerald-500/25 inline-block"></span> Area Presensi ({radiusMeters}m)
           </span>
         </div>
       </div>
@@ -442,7 +442,7 @@ export function AttendanceMap({
             </span>
           </div>
           <span className="text-[11px] font-bold text-teal-700 bg-white px-2 py-0.5 rounded-md border border-teal-200 shrink-0 self-start sm:self-auto">
-            {isOutOfRadius ? '🧭 Ikuti garis putus-putus menuju lingkaran hijau' : '✅ Anda berada di dalam lingkaran hijau'}
+            {isOutOfRadius ? 'Ikuti garis panduan menuju area presensi' : 'Anda berada di dalam radius presensi'}
           </span>
         </div>
 

@@ -30,6 +30,7 @@ import {
   Loader2,
   Sparkles,
   Zap,
+  Activity,
 } from 'lucide-react';
 
 // Load Peta Presensi Interaktif secara dinamis agar aman dari error SSR Leaflet
@@ -764,7 +765,11 @@ export default function SiswaAbsensiPage() {
           <div className="bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-teal-500/10 border-2 border-rose-300/80 rounded-3xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in duration-200">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-[#00695C] text-white flex items-center justify-center font-bold text-2xl shadow-sm shrink-0">
-                {todayAttendance.status === 'SAKIT' ? '🏥' : '📝'}
+                {todayAttendance.status === 'SAKIT' ? (
+                  <Activity className="w-6 h-6 text-white" />
+                ) : (
+                  <FileText className="w-6 h-6 text-white" />
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -1069,7 +1074,11 @@ export default function SiswaAbsensiPage() {
               <div className="w-full p-4 rounded-2xl border border-rose-200/90 bg-rose-50/70 flex items-center justify-between text-xs shadow-xs">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs">
-                    {todayAttendance?.status === 'SAKIT' ? '🏥' : '📝'}
+                    {todayAttendance?.status === 'SAKIT' ? (
+                      <Activity className="w-4 h-4 text-white" />
+                    ) : (
+                      <FileText className="w-4 h-4 text-white" />
+                    )}
                   </div>
                   <div>
                     <span className="font-bold text-rose-950 block">
@@ -1225,7 +1234,7 @@ export default function SiswaAbsensiPage() {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-xs flex items-center gap-1.5">
-                          <span>🏥</span> Sakit
+                          <Activity className="w-4 h-4 text-teal-600" /> Sakit
                         </span>
                         {leaveCategory === 'SAKIT' && <CheckCircle2 className="w-4 h-4 text-teal-600" />}
                       </div>
@@ -1243,7 +1252,7 @@ export default function SiswaAbsensiPage() {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-xs flex items-center gap-1.5">
-                          <span>📝</span> Izin Khusus
+                          <FileText className="w-4 h-4 text-teal-600" /> Izin Khusus
                         </span>
                         {leaveCategory === 'IZIN' && <CheckCircle2 className="w-4 h-4 text-teal-600" />}
                       </div>

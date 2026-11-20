@@ -9,6 +9,7 @@ import {
   Search,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   Clock,
   User,
   Calendar,
@@ -18,6 +19,8 @@ import {
   Loader2,
   Building2,
   ExternalLink,
+  ClipboardList,
+  Camera,
 } from 'lucide-react';
 
 export default function IndustriJurnalPage() {
@@ -286,53 +289,91 @@ export default function IndustriJurnalPage() {
                         </div>
                       </div>
 
-                      {/* Content Body */}
-                      <div className="space-y-2 text-xs">
-                        <h4 className="font-bold text-slate-900 text-sm leading-snug">{j.activityTitle}</h4>
-                        <p className="text-slate-600 line-clamp-3 leading-relaxed whitespace-pre-line text-xs">
-                          {j.activityDesc}
-                        </p>
-
-                        {j.results && (
-                          <div className="p-2.5 bg-emerald-50/70 border border-emerald-100 rounded-xl text-[11px] text-emerald-900 mt-2">
-                            <b>Hasil Kerja:</b> {j.results}
+                      {/* Content Body with 4 Structured Blocks (No Emojis, Clean Human-Made UI) */}
+                      <div className="space-y-3 text-xs mt-3">
+                        {/* 1. Judul Aktivitas / Tugas */}
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold text-teal-800 uppercase tracking-wider mb-1">
+                            <FileText className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+                            <span>Aktivitas / Tugas:</span>
                           </div>
-                        )}
+                          <h4 className="font-black text-slate-900 text-sm leading-snug">
+                            {j.activityTitle}
+                          </h4>
+                        </div>
 
+                        {/* 2. Pekerjaan yang Dilakukan */}
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            <ClipboardList className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>Pekerjaan yang Dilakukan:</span>
+                          </div>
+                          <div className="p-3 bg-slate-50/90 rounded-2xl border border-slate-100 text-slate-700 leading-relaxed whitespace-pre-line text-xs">
+                            {j.activityDesc}
+                          </div>
+                        </div>
+
+                        {/* 3. Kendala & Masalah (jika ada) */}
                         {j.obstacles && (
-                          <div className="p-2.5 bg-rose-50/70 border border-rose-100 rounded-xl text-[11px] text-rose-900 mt-1">
-                            <b>Kendala & Hambatan:</b> {j.obstacles}
+                          <div className="p-3 bg-rose-50/70 border border-rose-100/90 rounded-2xl text-xs text-rose-950">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-rose-700 uppercase tracking-wider mb-1">
+                              <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                              <span>Kendala & Masalah yang Dihadapi:</span>
+                            </div>
+                            <p className="font-medium leading-relaxed whitespace-pre-line text-xs">
+                              {j.obstacles}
+                            </p>
                           </div>
                         )}
 
-                        {/* Photo Attachments */}
+                        {/* 4. Solusi & Hasil Kerja (jika ada) */}
+                        {j.results && (
+                          <div className="p-3 bg-emerald-50/70 border border-emerald-100/90 rounded-2xl text-xs text-emerald-950">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>Solusi & Hasil Kerja:</span>
+                            </div>
+                            <p className="font-medium leading-relaxed whitespace-pre-line text-xs">
+                              {j.results}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* 5. Bukti Dokumentasi Fisik / Foto */}
                         {j.attachments && j.attachments.length > 0 && (
-                          <div className="flex gap-2 pt-2 overflow-x-auto">
-                            {j.attachments.map((att: any) => (
-                              <a
-                                key={att.id}
-                                href={`${getBackendBaseUrl()}${att.filePath}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="border border-slate-200 rounded-xl overflow-hidden shrink-0 hover:opacity-85 transition"
-                              >
-                                <img
-                                  src={`${getBackendBaseUrl()}${att.filePath}`}
-                                  alt="Lampiran"
-                                  className="w-14 h-14 object-cover"
-                                />
-                              </a>
-                            ))}
+                          <div className="pt-2">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                              <Camera className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>Dokumentasi Kegiatan ({j.attachments.length} Berkas):</span>
+                            </div>
+                            <div className="flex gap-2 overflow-x-auto pb-1">
+                              {j.attachments.map((att: any) => (
+                                <a
+                                  key={att.id}
+                                  href={`${getBackendBaseUrl()}${att.filePath}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="border border-slate-200 rounded-xl overflow-hidden shrink-0 hover:opacity-85 transition shadow-2xs"
+                                >
+                                  <img
+                                    src={`${getBackendBaseUrl()}${att.filePath}`}
+                                    alt="Lampiran"
+                                    className="w-14 h-14 object-cover"
+                                  />
+                                </a>
+                              ))}
+                            </div>
                           </div>
                         )}
 
-                        {/* Existing Feedback History */}
+                        {/* 6. Catatan Feedback Terakhir (jika ada) */}
                         {j.comments && j.comments.length > 0 && (
-                          <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                              Catatan Feedback Terakhir:
-                            </span>
-                            <div className="p-2.5 rounded-xl bg-slate-50 text-[11px] border border-slate-100">
+                          <div className="pt-2 border-t border-slate-100 space-y-1">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                              <MessageSquare className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>Catatan Feedback Terakhir:</span>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-slate-50 text-[11px] border border-slate-100 text-slate-700">
                               <b className="text-slate-800">{j.comments[j.comments.length - 1].user?.name}:</b>{' '}
                               <span className="text-slate-600">{j.comments[j.comments.length - 1].comment}</span>
                             </div>
@@ -341,11 +382,11 @@ export default function IndustriJurnalPage() {
                       </div>
                     </div>
 
-                    {/* Card Actions */}
-                    <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-end gap-2">
+                    {/* Card Actions - Focused Single Button (Option 1) */}
+                    <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-end">
                       <button
                         onClick={() => handleOpenReview(j)}
-                        className="px-4 py-2 bg-[#00695C] hover:bg-[#004D40] text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-xs flex items-center gap-1.5"
+                        className="px-5 py-2.5 bg-[#00695C] hover:bg-[#004D40] text-white font-bold text-xs rounded-xl transition cursor-pointer shadow-sm flex items-center gap-1.5"
                       >
                         Beri Review Logbook &rarr;
                       </button>
