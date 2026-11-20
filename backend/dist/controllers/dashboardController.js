@@ -1,5 +1,16 @@
 import prisma from '../config/prisma.js';
 import { JournalStatus, Role } from '@prisma/client';
+const getTodayDateRange = () => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const dateStr = `${year}-${month}-${day}`;
+    const start = new Date(`${dateStr}T00:00:00.000Z`);
+    const end = new Date(`${dateStr}T00:00:00.000Z`);
+    end.setUTCDate(end.getUTCDate() + 1);
+    return { start, end, dateStr };
+};
 export const getDashboardStats = async (req, res) => {
     try {
         if (!req.user) {
@@ -14,10 +25,12 @@ export const getDashboardStats = async (req, res) => {
             const totalCompanies = await prisma.company.count();
             const activePlacements = await prisma.placement.count({ where: { status: 'BERJALAN' } });
             const pendingJournals = await prisma.dailyJournal.count({ where: { status: JournalStatus.MENUNGGU_REVIEW } });
+            const { start: todayStart, end: todayEnd } = getTodayDateRange();
             const totalAttendancesToday = await prisma.attendance.count({
                 where: {
                     date: {
-                        gte: new Date(new Date().setHours(0, 0, 0, 0)),
+                        gte: todayStart,
+                        lt: todayEnd,
                     },
                 },
             });
@@ -96,14 +109,11 @@ export const getDashboardStats = async (req, res) => {
                 });
             }
             // Do not auto-mutate placements in background. Placements are managed exclusively by admin.
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const tomorrow = new Date(today);
-            tomorrow.setDate(tomorrow.getDate() + 1);
+            const { start: todayStart, end: todayEnd } = getTodayDateRange();
             const todayAttendance = await prisma.attendance.findFirst({
                 where: {
                     studentId,
-                    date: { gte: today, lt: tomorrow },
+                    date: { gte: todayStart, lt: todayEnd },
                 },
             });
             const allAttendances = await prisma.attendance.findMany({ where: { studentId } });
@@ -175,16 +185,13 @@ export const getDashboardStats = async (req, res) => {
                     student: { user: { name: 'asc' } },
                 },
             });
-            // Today's date range (midnight to midnight)
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const tomorrow = new Date(today);
-            tomorrow.setDate(tomorrow.getDate() + 1);
+            // Today's date range (midnight UTC to midnight UTC)
+            const { start: todayStart, end: todayEnd } = getTodayDateRange();
             const studentIds = myStudents.map((p) => p.studentId);
             const todayAttendances = studentIds.length > 0 ? await prisma.attendance.findMany({
                 where: {
                     studentId: { in: studentIds },
-                    date: { gte: today, lt: tomorrow },
+                    date: { gte: todayStart, lt: todayEnd },
                 },
             }) : [];
             const attendanceMap = new Map();
@@ -309,16 +316,13 @@ export const getDashboardStats = async (req, res) => {
                     student: { user: { name: 'asc' } },
                 },
             });
-            // Today's date range (midnight to midnight)
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const tomorrow = new Date(today);
-            tomorrow.setDate(tomorrow.getDate() + 1);
+            // Today's date range (midnight UTC to midnight UTC)
+            const { start: todayStart, end: todayEnd } = getTodayDateRange();
             const studentIds = myInterns.map((p) => p.studentId);
             const todayAttendances = await prisma.attendance.findMany({
                 where: {
                     studentId: { in: studentIds },
-                    date: { gte: today, lt: tomorrow },
+                    date: { gte: todayStart, lt: todayEnd },
                 },
             });
             const attendanceMap = new Map();

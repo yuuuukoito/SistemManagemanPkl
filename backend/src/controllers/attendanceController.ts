@@ -3,14 +3,16 @@ import prisma from '../config/prisma.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { AttendanceStatus } from '@prisma/client';
 
-const getTodayDateObj = (inputDate?: Date | string) => {
+export const getTodayDateObj = (inputDate?: Date | string) => {
   const d = inputDate ? new Date(inputDate) : new Date();
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   const dateStr = `${year}-${month}-${day}`;
-  const dateObj = new Date(`${dateStr}T12:00:00.000Z`);
-  return { dateStr, dateObj, now: d };
+  const dateObj = new Date(`${dateStr}T00:00:00.000Z`);
+  const nextDate = new Date(`${dateStr}T00:00:00.000Z`);
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+  return { dateStr, dateObj, nextDate, now: d };
 };
 
 const getStudentPlacement = async (studentId: number) => {
@@ -151,36 +153,27 @@ const notifyAttendanceRecipients = async (
 
 // Helper function to reliably fetch today's attendance record for a student
 const getTodayAttendanceRecord = async (studentId: number) => {
-  const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+  const { dateStr, dateObj, nextDate } = getTodayDateObj();
 
+  // Query strictly within today's UTC midnight date bounds (prevents timezone leakage)
   let record = await prisma.attendance.findFirst({
     where: {
       studentId,
       date: {
-        gte: startOfDay,
-        lte: endOfDay,
+        gte: dateObj,
+        lt: nextDate,
       },
     },
     orderBy: { id: 'desc' },
   });
 
-  if (!record) {
-    const latest = await prisma.attendance.findFirst({
-      where: { studentId },
-      orderBy: { id: 'desc' },
-    });
-
-    if (latest) {
-      const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const recDate = new Date(latest.date);
-      const recYMD = `${recDate.getFullYear()}-${String(recDate.getMonth() + 1).padStart(2, '0')}-${String(recDate.getDate()).padStart(2, '0')}`;
-      const createdDate = new Date(latest.createdAt);
-      const createdYMD = `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}-${String(createdDate.getDate()).padStart(2, '0')}`;
-      if (todayYMD === recYMD || todayYMD === createdYMD) {
-        record = latest;
-      }
+  // Extra guard: Ensure returned record actually matches today's YYYY-MM-DD
+  if (record) {
+    const recDate = new Date(record.date);
+    const recUtcYMD = `${recDate.getUTCFullYear()}-${String(recDate.getUTCMonth() + 1).padStart(2, '0')}-${String(recDate.getUTCDate()).padStart(2, '0')}`;
+    const recLocalYMD = `${recDate.getFullYear()}-${String(recDate.getMonth() + 1).padStart(2, '0')}-${String(recDate.getDate()).padStart(2, '0')}`;
+    if (recUtcYMD !== dateStr && recLocalYMD !== dateStr) {
+      record = null;
     }
   }
 
@@ -496,15 +489,20 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
     const checkCur = new Date(validStart.getFullYear(), validStart.getMonth(), validStart.getDate());
     let checkCount = 0;
     while (checkCur <= last && checkCount < 30) {
-      const startOfDay = new Date(checkCur.getFullYear(), checkCur.getMonth(), checkCur.getDate(), 0, 0, 0, 0);
-      const endOfDay = new Date(checkCur.getFullYear(), checkCur.getMonth(), checkCur.getDate(), 23, 59, 59, 999);
+      const year = checkCur.getFullYear();
+      const month = String(checkCur.getMonth() + 1).padStart(2, '0');
+      const day = String(checkCur.getDate()).padStart(2, '0');
+      const curDateStr = `${year}-${month}-${day}`;
+      const dayStart = new Date(`${curDateStr}T00:00:00.000Z`);
+      const dayEnd = new Date(`${curDateStr}T00:00:00.000Z`);
+      dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
 
       const existingRecord = await prisma.attendance.findFirst({
         where: {
           studentId: req.user.studentId,
           date: {
-            gte: startOfDay,
-            lte: endOfDay,
+            gte: dayStart,
+            lt: dayEnd,
           },
         },
       });
@@ -536,16 +534,15 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
       const day = String(cur.getDate()).padStart(2, '0');
       const curDateStr = `${year}-${month}-${day}`;
       const dateObj = new Date(`${curDateStr}T00:00:00.000Z`);
-
-      const startOfDay = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), 0, 0, 0, 0);
-      const endOfDay = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), 23, 59, 59, 999);
+      const nextDate = new Date(`${curDateStr}T00:00:00.000Z`);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
 
       let existing = await prisma.attendance.findFirst({
         where: {
           studentId: req.user.studentId,
           date: {
-            gte: startOfDay,
-            lte: endOfDay,
+            gte: dateObj,
+            lt: nextDate,
           },
         },
       });

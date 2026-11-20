@@ -130,18 +130,9 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
 
             {/* Input 2: Kata Sandi */}
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  Kata Sandi
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowForgotModal(true)}
-                  className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline transition p-1 -mr-1 cursor-pointer"
-                >
-                  Lupa sandi?
-                </button>
-              </div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Kata Sandi
+              </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Lock className="w-4 h-4" />
@@ -165,7 +156,7 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
               </div>
             </div>
 
-            {/* Remember Me Checkbox */}
+            {/* Remember Me Checkbox & Lupa Kata Sandi (Di Bawah Input Kata Sandi) */}
             <div className="flex items-center justify-between pt-0.5">
               <label className="flex items-center gap-2 cursor-pointer select-none py-1">
                 <input
@@ -176,6 +167,14 @@ export function LoginClient({ initialAdminPhone }: LoginClientProps) {
                 />
                 <span className="text-xs text-slate-600 font-medium">Ingat saya</span>
               </label>
+
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(true)}
+                className="text-xs font-bold text-teal-700 hover:text-teal-800 hover:underline transition p-1 -mr-1 cursor-pointer"
+              >
+                Lupa kata sandi?
+              </button>
             </div>
 
             {/* Submit Button */}
