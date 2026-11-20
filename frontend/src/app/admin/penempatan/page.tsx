@@ -475,7 +475,7 @@ export default function AdminPenempatanPage() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 select-none ${
                               p.status === 'BERJALAN'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : p.status === 'SELESAI'
@@ -484,7 +484,7 @@ export default function AdminPenempatanPage() {
                             }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
                                 p.status === 'BERJALAN'
                                   ? 'bg-emerald-500'
                                   : p.status === 'SELESAI'
@@ -492,7 +492,7 @@ export default function AdminPenempatanPage() {
                                   : 'bg-slate-400'
                               }`}
                             />
-                            {p.status}
+                            <span>{p.status}</span>
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right space-x-1 whitespace-nowrap">

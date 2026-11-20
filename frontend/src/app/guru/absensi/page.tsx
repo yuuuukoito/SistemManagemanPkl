@@ -246,7 +246,7 @@ export default function GuruAbsensiPage() {
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex flex-col gap-1 items-start">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 select-none ${
                                 isHadir
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : isLate
@@ -257,7 +257,7 @@ export default function GuruAbsensiPage() {
                               }`}
                             >
                               <span
-                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
                                   isHadir
                                     ? 'bg-emerald-500'
                                     : isLate
@@ -267,7 +267,7 @@ export default function GuruAbsensiPage() {
                                     : 'bg-rose-500'
                                 }`}
                               />
-                              {item.status}
+                              <span>{item.status}</span>
                             </span>
                             <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-teal-600" /> 18m dari titik kantor
