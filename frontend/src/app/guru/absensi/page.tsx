@@ -20,7 +20,9 @@ import {
   Building2,
   Camera,
   ExternalLink,
+  Printer,
 } from 'lucide-react';
+import { AttendancePrintModal } from '@/components/attendance/AttendancePrintModal';
 
 export default function GuruAbsensiPage() {
   const [attendance, setAttendance] = useState<any[]>([]);
@@ -31,6 +33,9 @@ export default function GuruAbsensiPage() {
   
   // Doctor Certificate Modal State (Page 17)
   const [selectedSurat, setSelectedSurat] = useState<any | null>(null);
+
+  // Student Attendance Print State
+  const [selectedPrintStudent, setSelectedPrintStudent] = useState<{ student: any; placement: any } | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -179,21 +184,22 @@ export default function GuruAbsensiPage() {
                   <th className="py-3.5 px-4">Tanggal</th>
                   <th className="py-3.5 px-4">Jam Masuk</th>
                   <th className="py-3.5 px-4">Jam Pulang</th>
-                  <th className="py-3.5 px-4">Status & Radius</th>
+                  <th className="py-3.5 px-4">Status &amp; Radius</th>
+                  <th className="py-3.5 px-4 text-center">Cetak PDF</th>
                   <th className="py-3.5 px-5 text-right">Keterangan / Berkas</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
                       <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#00695C]" />
                       Memuat data absensi siswa bimbingan...
                     </td>
                   </tr>
                 ) : filteredData.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
                       Belum ada catatan absensi siswa bimbingan.
                     </td>
                   </tr>
@@ -273,6 +279,21 @@ export default function GuruAbsensiPage() {
                               <MapPin className="w-3 h-3 text-teal-600" /> 18m dari titik kantor
                             </span>
                           </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                          <button
+                            onClick={() =>
+                              setSelectedPrintStudent({
+                                student: item.student,
+                                placement: item.placement,
+                              })
+                            }
+                            className="px-2.5 py-1.5 bg-slate-50 hover:bg-teal-50 text-slate-700 hover:text-[#00695C] border border-slate-200 hover:border-teal-300 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
+                            title="Cetak Riwayat Presensi Siswa Ini"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-[#00695C]" />
+                            <span>Cetak PDF</span>
+                          </button>
                         </td>
                         <td className="py-3.5 px-5 text-right">
                           {item.attachment ? (
@@ -412,6 +433,14 @@ export default function GuruAbsensiPage() {
             </div>
           </div>
         )}
+
+        {/* Modal Cetak & PDF Riwayat Presensi Siswa */}
+        <AttendancePrintModal
+          isOpen={!!selectedPrintStudent}
+          onClose={() => setSelectedPrintStudent(null)}
+          student={selectedPrintStudent?.student}
+          placement={selectedPrintStudent?.placement}
+        />
       </div>
     </DashboardLayout>
   );

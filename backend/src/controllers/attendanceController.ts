@@ -634,10 +634,9 @@ export const getAttendanceList = async (req: AuthRequest, res: Response): Promis
           { teacherId: null },
         ],
       };
-    } else if (studentId) {
-      where.studentId = Number(studentId);
     }
 
+    if (studentId) where.studentId = Number(studentId);
     if (placementId) where.placementId = Number(placementId);
     if (status) where.status = status as AttendanceStatus;
 
@@ -658,6 +657,9 @@ export const getAttendanceList = async (req: AuthRequest, res: Response): Promis
         placement: {
           include: {
             company: { select: { name: true } },
+            period: true,
+            teacher: { include: { user: { select: { name: true } } } },
+            companySupervisor: { include: { user: { select: { name: true } } } },
           },
         },
       },

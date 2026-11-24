@@ -52,6 +52,8 @@ export const createMonitoring = async (req: AuthRequest, res: Response): Promise
       return;
     }
 
+    const attachment = req.file ? `/uploads/${req.file.filename}` : undefined;
+
     const monitoring = await prisma.monitoring.create({
       data: {
         placementId: Number(placementId),
@@ -59,7 +61,8 @@ export const createMonitoring = async (req: AuthRequest, res: Response): Promise
         date: new Date(date),
         statusFlag: statusFlag || MonitoringStatus.NORMAL,
         notes,
-        followUp,
+        followUp: followUp || null,
+        attachment,
       },
       include: {
         placement: {
@@ -81,6 +84,7 @@ export const updateMonitoring = async (req: AuthRequest, res: Response): Promise
   try {
     const { id } = req.params;
     const { date, statusFlag, notes, followUp } = req.body;
+    const attachment = req.file ? `/uploads/${req.file.filename}` : undefined;
 
     const updated = await prisma.monitoring.update({
       where: { id: Number(id) },
@@ -89,6 +93,7 @@ export const updateMonitoring = async (req: AuthRequest, res: Response): Promise
         ...(statusFlag && { statusFlag }),
         ...(notes && { notes }),
         ...(followUp !== undefined && { followUp }),
+        ...(attachment && { attachment }),
       },
     });
 

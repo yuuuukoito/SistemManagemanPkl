@@ -81,11 +81,17 @@
   animation: radar-pulse 3s infinite ease-in-out;
 }
 
-/* Print Styling for Official Report */
+/* Print Styling for Official Report & Documents */
 @media print {
-  body {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
     background-color: #ffffff !important;
     color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
   }
   .no-print {
     display: none !important;
@@ -93,9 +99,38 @@
   .print-only {
     display: block !important;
   }
+  /* Prevent layout clipping during print */
+  .h-screen, .min-h-screen, .overflow-hidden, .overflow-y-auto {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  /* Prevent awkward page break inside rows or cards */
+  tr, .break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
   @page {
-    size: A4;
-    margin: 1.5cm;
+    margin: 1.2cm;
+  }
+
+  /* Universal isolated student attendance sheet printing */
+  body.print-attendance-active * {
+    visibility: hidden;
+  }
+  body.print-attendance-active #attendance-printable-sheet,
+  body.print-attendance-active #attendance-printable-sheet * {
+    visibility: visible;
+  }
+  body.print-attendance-active #attendance-printable-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
   }
 }
 

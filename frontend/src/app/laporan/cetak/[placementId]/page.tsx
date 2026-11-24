@@ -64,13 +64,13 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
               const apiUrl = getApiBaseUrl();
               window.open(`${apiUrl}/reports/pdf/${placementId}${token ? `?token=${token}` : ''}`, '_blank');
             }}
-            className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 bg-teal-50 hover:bg-teal-100 text-[#00695C] font-bold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer"
           >
-            <Download className="w-4 h-4" /> Unduh PDF Asli
+            <Download className="w-4 h-4" /> Unduh Dokumen PDF
           </button>
           <button
             onClick={() => window.print()}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-md shadow-indigo-600/30 cursor-pointer"
+            className="px-4 py-2 bg-[#00695C] hover:bg-[#004D40] text-white font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer"
           >
             <Printer className="w-4 h-4" /> Cetak Lembar Nilai
           </button>
@@ -129,7 +129,7 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
         {/* Rubrik Penilaian Table */}
         <div className="mb-6 font-sans">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-            A. Rincian Evaluasi Nilai Sekolah & Industri
+            A. Rincian Evaluasi Nilai Internal (Sekolah) &amp; Eksternal (Industri)
           </h3>
 
           <table className="w-full border-collapse border border-slate-300 text-xs">
@@ -146,7 +146,7 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
               {/* Aspek Sekolah */}
               <tr className="bg-slate-50 font-bold text-slate-700">
                 <td colSpan={5} className="border border-slate-300 px-3 py-1.5">
-                  1. Penilaian Guru Pembimbing Sekolah (Bobot 40%) - Total Skor: {teacherAssessment?.finalScore || 0}
+                  1. Penilaian Internal (Guru Pembimbing Sekolah - Bobot 40%) — Total Skor: {teacherAssessment?.finalScore || 0}
                 </td>
               </tr>
               {teacherAssessment?.details?.map((d: any, i: number) => (
@@ -162,7 +162,7 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
               {/* Aspek Industri */}
               <tr className="bg-slate-50 font-bold text-slate-700">
                 <td colSpan={5} className="border border-slate-300 px-3 py-1.5">
-                  2. Penilaian Pembimbing Industri DUDI (Bobot 60%) - Total Skor: {companyAssessment?.finalScore || 0}
+                  2. Penilaian Eksternal (Pembimbing Industri DUDI - Bobot 60%) — Total Skor: {companyAssessment?.finalScore || 0}
                 </td>
               </tr>
               {companyAssessment?.details?.map((d: any, i: number) => (
@@ -179,20 +179,20 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
         </div>
 
         {/* Nilai Akhir & Predikat Banner */}
-        <div className="font-sans mb-8 bg-indigo-50 border-2 border-indigo-200 p-4 rounded-xl flex items-center justify-between">
+        <div className="font-sans mb-8 bg-teal-50 border-2 border-teal-200 p-4 rounded-xl flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold text-indigo-900 uppercase tracking-wider block">
-              Nilai Akhir Gabungan (40% Sekolah + 60% Industri):
+            <span className="text-xs font-bold text-teal-900 uppercase tracking-wider block">
+              Nilai Akhir Gabungan PKL (40% Internal + 60% Eksternal):
             </span>
-            <span className="text-xs text-indigo-700">
+            <span className="text-xs text-teal-700">
               Kriteria Predikat: A (90-100) Sangat Baik | B (80-89) Baik | C (70-79) Cukup
             </span>
           </div>
           <div className="text-right">
-            <div className="text-2xl font-black text-indigo-950 font-mono">
+            <div className="text-2xl font-black text-[#004D40] font-mono">
               {combinedScore}
             </div>
-            <div className="text-xs font-extrabold text-indigo-800 uppercase">
+            <div className="text-xs font-extrabold text-teal-800 uppercase">
               Predikat: {finalPredicate}
             </div>
           </div>

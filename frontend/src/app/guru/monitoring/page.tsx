@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { api } from '@/lib/api';
+import { api, getBackendBaseUrl } from '@/lib/api';
 import {
   ClipboardList,
   Plus,
@@ -17,6 +17,11 @@ import {
   Compass,
   ArrowRight,
   ShieldCheck,
+  Camera,
+  Image as ImageIcon,
+  ExternalLink,
+  Download,
+  Eye,
 } from 'lucide-react';
 
 export default function GuruMonitoringPage() {
@@ -28,6 +33,11 @@ export default function GuruMonitoringPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
+  
+  // File upload state for monitoring documentation
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [viewImageModal, setViewImageModal] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     placementId: '',
@@ -56,6 +66,8 @@ export default function GuruMonitoringPage() {
   const handleOpenAdd = () => {
     setIsEditing(false);
     setSelectedId(null);
+    setSelectedFile(null);
+    setFilePreview(null);
     setFormData({
       placementId: placements.length > 0 ? String(placements[0].id) : '',
       date: new Date().toISOString().split('T')[0],
@@ -66,20 +78,47 @@ export default function GuruMonitoringPage() {
     setShowModal(true);
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setSelectedFile(file);
+      if (file.type.startsWith('image/')) {
+        setFilePreview(URL.createObjectURL(file));
+      } else {
+        setFilePreview(null);
+      }
+    }
+  };
+
+  const handleRemoveFile = () => {
+    setSelectedFile(null);
+    setFilePreview(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setMessage('');
 
+    const formPayload = new FormData();
+    formPayload.append('placementId', formData.placementId);
+    formPayload.append('date', formData.date);
+    formPayload.append('statusFlag', formData.statusFlag);
+    formPayload.append('notes', formData.notes);
+    if (formData.followUp) formPayload.append('followUp', formData.followUp);
+    if (selectedFile) formPayload.append('attachment', selectedFile);
+
     let res;
     if (isEditing && selectedId) {
-      res = await api.put(`/monitoring/${selectedId}`, formData);
+      res = await api.put(`/monitoring/${selectedId}`, formPayload);
     } else {
-      res = await api.post('/monitoring', formData);
+      res = await api.post('/monitoring', formPayload);
     }
 
     if (res.success) {
       setShowModal(false);
+      setSelectedFile(null);
+      setFilePreview(null);
       loadData();
     } else {
       setMessage(res.message || 'Gagal menyimpan catatan monitoring.');
@@ -249,6 +288,32 @@ export default function GuruMonitoringPage() {
                     </div>
                   )}
 
+                  {/* Foto Dokumentasi Lapangan */}
+                  {m.attachment && (
+                    <div className="p-3 bg-slate-50/90 rounded-xl border border-slate-200/80 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-lg bg-teal-50 border border-teal-200/60 overflow-hidden shrink-0 flex items-center justify-center">
+                          <img
+                            src={`${getBackendBaseUrl()}${m.attachment}`}
+                            alt="Dokumentasi Kunjungan Monev"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[11px] font-bold text-slate-800 block">Foto Dokumentasi Kunjungan</span>
+                          <span className="text-[10px] text-slate-500">Bukti otentik monitoring di lokasi DUDI</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setViewImageModal(`${getBackendBaseUrl()}${m.attachment}`)}
+                        className="px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-[#00695C] rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> Lihat Foto
+                      </button>
+                    </div>
+                  )}
+
                   <div className="text-[11px] text-slate-500 pt-1 flex items-center justify-between border-t border-slate-100">
                     <span>
                       Guru Pembimbing: <b className="text-slate-800">{m.teacher?.user?.name || 'Guru Pembimbing'}</b>
@@ -345,24 +410,120 @@ export default function GuruMonitoringPage() {
                   />
                 </div>
 
+                {/* Upload Foto Dokumentasi */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Foto Dokumentasi Kunjungan Lapangan
+                  </label>
+                  {filePreview ? (
+                    <div className="relative border border-teal-300 bg-teal-50/50 rounded-2xl p-3 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={filePreview}
+                          alt="Pratinjau Foto"
+                          className="w-14 h-14 object-cover rounded-xl border border-teal-200"
+                        />
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 truncate max-w-[200px]">
+                            {selectedFile?.name || 'Foto Terpilih'}
+                          </p>
+                          <p className="text-[10px] text-teal-700 font-medium">
+                            {selectedFile ? `${(selectedFile.size / 1024).toFixed(0)} KB • Siap diunggah` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveFile}
+                        className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                        title="Hapus Foto"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="border-2 border-dashed border-slate-300 hover:border-[#00695C] rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 cursor-pointer bg-slate-50/60 hover:bg-teal-50/30 transition text-center">
+                      <Camera className="w-6 h-6 text-[#00695C]" />
+                      <span className="text-xs font-bold text-slate-700">Ambil Foto / Unggah Dokumentasi</span>
+                      <span className="text-[10px] text-slate-400">Format JPG, PNG, WEBP (Maks. 10MB)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+
                 <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setShowModal(false)}
-                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20"
+                    className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer active:scale-95"
                   >
                     {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     Simpan Catatan
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Lihat Foto Dokumentasi Penuh */}
+        {viewImageModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#00695C] flex items-center justify-center">
+                    <Camera className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-slate-900 text-sm">Dokumentasi Monitoring Guru</h3>
+                    <p className="text-[10px] text-slate-500">Bukti Verifikasi Kunjungan Lapangan</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setViewImageModal(null)}
+                  className="p-1 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-center bg-slate-900/5 rounded-2xl p-2 max-h-[70vh] overflow-hidden">
+                <img
+                  src={viewImageModal}
+                  alt="Dokumentasi Penuh"
+                  className="max-h-[65vh] w-auto object-contain rounded-xl shadow-xs"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                <button
+                  onClick={() => setViewImageModal(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <a
+                  href={viewImageModal}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 text-xs font-bold bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl transition flex items-center gap-1.5 shadow-md shadow-teal-900/20 cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Buka Tab Baru
+                </a>
+              </div>
             </div>
           </div>
         )}

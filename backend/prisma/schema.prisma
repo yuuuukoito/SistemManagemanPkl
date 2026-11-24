@@ -283,6 +283,7 @@ model Monitoring {
   statusFlag  MonitoringStatus @default(NORMAL)
   notes       String           @db.Text
   followUp    String?          @db.Text
+  attachment  String?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 

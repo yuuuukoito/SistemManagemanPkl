@@ -59,18 +59,22 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
   const isSuperAdminOrAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN_PKL';
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#F4F8F6] text-slate-900 overflow-hidden">
-      <Navbar
-        onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
-        isMobileSidebarOpen={isMobileSidebarOpen}
-      />
-      <div className="flex flex-1 overflow-hidden relative">
-        <Sidebar
-          isOpenMobile={isMobileSidebarOpen}
-          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+    <div className="h-screen w-full flex flex-col bg-[#F4F8F6] text-slate-900 overflow-hidden print:h-auto print:bg-white print:overflow-visible">
+      <div className="no-print">
+        <Navbar
+          onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+          isMobileSidebarOpen={isMobileSidebarOpen}
         />
+      </div>
+      <div className="flex flex-1 overflow-hidden relative print:overflow-visible print:block">
+        <div className="no-print">
+          <Sidebar
+            isOpenMobile={isMobileSidebarOpen}
+            onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          />
+        </div>
         <main
-          className={`flex-1 p-3 sm:p-6 md:p-8 overflow-y-auto w-full max-w-[1600px] mx-auto ${
+          className={`flex-1 p-3 sm:p-6 md:p-8 overflow-y-auto w-full max-w-[1600px] mx-auto print:p-0 print:overflow-visible print:max-w-none ${
             isSuperAdminOrAdmin ? 'pb-6 md:pb-8' : 'pb-20 md:pb-8'
           }`}
         >
@@ -79,7 +83,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
       </div>
 
       {/* Bottom Navigation for mobile view (non-admin roles) */}
-      {!isSuperAdminOrAdmin && <MobileBottomNav />}
+      {!isSuperAdminOrAdmin && (
+        <div className="no-print">
+          <MobileBottomNav />
+        </div>
+      )}
     </div>
   );
 };
