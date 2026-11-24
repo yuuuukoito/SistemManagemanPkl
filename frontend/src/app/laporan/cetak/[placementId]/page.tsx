@@ -98,7 +98,8 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
             LEMBAR PENILAIAN PRAKTIK KERJA LAPANGAN (PKL)
           </h2>
           <p className="text-xs font-sans text-slate-600 mt-0.5">
-            Tahun Pelajaran: <b>{placement.period.academicYear}</b> ({placement.period.name})
+            Tahun Pelajaran: <b>{placement.period?.academicYear || '2026/2027'}</b> (
+            {placement.period?.name || 'Semester PKL'})
           </p>
         </div>
 

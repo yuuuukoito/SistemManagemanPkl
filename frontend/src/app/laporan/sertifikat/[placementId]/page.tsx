@@ -102,7 +102,8 @@ export default function SertifikatPklPage({ params }: { params: Promise<{ placem
           <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 max-w-xl mx-auto">
             <h3 className="font-bold text-sm text-amber-950 font-serif">{placement.company.name}</h3>
             <p className="text-[11px] text-amber-800 font-sans mt-0.5">
-              Divisi: <b>{placement.division || 'Software Engineering'}</b> • Periode: {placement.period.academicYear}
+              Divisi: <b>{placement.division || 'Software Engineering'}</b> • Periode:{' '}
+              {placement.period?.academicYear || '2026/2027'}
             </p>
           </div>
 

@@ -21,6 +21,7 @@ export const getAssessmentsByPlacement = async (req: AuthRequest, res: Response)
         company: true,
         teacher: { include: { user: true } },
         companySupervisor: { include: { user: true } },
+        period: true,
       },
     });
 
