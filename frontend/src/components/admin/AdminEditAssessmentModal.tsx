@@ -51,6 +51,7 @@ export const AdminEditAssessmentModal: React.FC<AdminEditAssessmentModalProps> =
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [applyToAllPlacements, setApplyToAllPlacements] = useState(false);
 
   // Active Tab: 'TEACHER' (Internal Sekolah) | 'COMPANY' (Eksternal Industri)
   const [evaluatorType, setEvaluatorType] = useState<'TEACHER' | 'COMPANY'>('TEACHER');
@@ -209,6 +210,7 @@ export const AdminEditAssessmentModal: React.FC<AdminEditAssessmentModalProps> =
         placementId,
         evaluatorType,
         feedback: currentFeedback,
+        applyToAllPlacements,
         details: currentAspects.map((a) => ({
           aspectName: a.aspectName.trim(),
           score: Number(a.score) || 0,
@@ -220,7 +222,9 @@ export const AdminEditAssessmentModal: React.FC<AdminEditAssessmentModalProps> =
       if (res.success) {
         setMessage({
           type: 'success',
-          text: `Penilaian ${evaluatorType === 'TEACHER' ? 'Internal (Sekolah)' : 'Eksternal (DUDI)'} berhasil diperbarui oleh Admin!`,
+          text: applyToAllPlacements
+            ? `Penilaian berhasil disimpan dan susunan aspek berhasil diterapkan serentak ke SELURUH siswa PKL!`
+            : `Penilaian ${evaluatorType === 'TEACHER' ? 'Internal (Sekolah)' : 'Eksternal (DUDI)'} berhasil diperbarui oleh Admin!`,
         });
         onSuccess();
       } else {
@@ -412,6 +416,24 @@ export const AdminEditAssessmentModal: React.FC<AdminEditAssessmentModalProps> =
                   placeholder="Alasan penyesuaian nilai atau catatan resmi tim PKL sekolah..."
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-[#00695C]"
                 />
+              </div>
+
+              {/* Checkbox Terapkan ke Seluruh Siswa */}
+              <div className="p-3 bg-teal-50/60 border border-teal-200/80 rounded-2xl space-y-1">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={applyToAllPlacements}
+                    onChange={(e) => setApplyToAllPlacements(e.target.checked)}
+                    className="accent-[#00695C] w-4 h-4 rounded cursor-pointer"
+                  />
+                  <span className="text-xs font-bold text-slate-800">
+                    Terapkan susunan aspek ini ke SELURUH siswa PKL secara serentak
+                  </span>
+                </label>
+                <p className="text-[11px] text-slate-500 pl-6.5 leading-relaxed">
+                  Centang opsi ini jika Anda ingin susunan aspek baru ini otomatis diterapkan ke semua siswa tanpa perlu mengedit satu per satu. Nilai yang sudah ada pada siswa lain tidak akan terhapus.
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

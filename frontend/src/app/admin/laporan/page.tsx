@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { AdminEditAssessmentModal } from '@/components/admin/AdminEditAssessmentModal';
+import { AdminGlobalRubricModal } from '@/components/admin/AdminGlobalRubricModal';
 
 export default function AdminLaporanPage() {
   const { showToast } = useToast();
@@ -32,6 +33,7 @@ export default function AdminLaporanPage() {
   const [sortOrder, setSortOrder] = useState<'alpha-asc' | 'alpha-desc' | 'score-desc' | 'score-asc'>('alpha-asc');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedEditPlacement, setSelectedEditPlacement] = useState<any | null>(null);
+  const [showGlobalRubricModal, setShowGlobalRubricModal] = useState(false);
   const ITEMS_PER_PAGE = 32;
 
   const loadRecap = async () => {
@@ -235,6 +237,13 @@ export default function AdminLaporanPage() {
             </h1>
           </div>
           <div className="flex items-center gap-2.5 no-print flex-wrap">
+            <button
+              onClick={() => setShowGlobalRubricModal(true)}
+              className="px-4 py-2.5 bg-teal-50 hover:bg-teal-100 text-[#00695C] border border-teal-200/80 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-2xs cursor-pointer active:scale-95"
+              title="Atur standar aspek penilaian sekolah & industri secara serentak ke semua siswa"
+            >
+              <SlidersHorizontal className="w-4 h-4" /> Atur Rubrik (Semua Siswa)
+            </button>
             <button
               onClick={handleExportExcel}
               className="px-4 py-2.5 bg-[#064E3B] hover:bg-[#043E2F] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
@@ -554,6 +563,16 @@ export default function AdminLaporanPage() {
             )}
           </div>
         </div>
+
+        {/* Modal Standar Rubrik Penilaian Global */}
+        <AdminGlobalRubricModal
+          isOpen={showGlobalRubricModal}
+          onClose={() => setShowGlobalRubricModal(false)}
+          onSuccess={() => {
+            loadRecap();
+            showToast('success', 'Standar rubrik berhasil diperbarui dan disinkronkan ke semua siswa!', 3500);
+          }}
+        />
 
         {/* Modal Kelola & Sesuaikan Rubrik Nilai oleh Admin */}
         {selectedEditPlacement && (
