@@ -18,7 +18,9 @@ import {
   TrendingUp,
   Clock,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
+import { AdminEditAssessmentModal } from '@/components/admin/AdminEditAssessmentModal';
 
 export default function AdminLaporanPage() {
   const { showToast } = useToast();
@@ -29,6 +31,7 @@ export default function AdminLaporanPage() {
   const [filterPredicate, setFilterPredicate] = useState('');
   const [sortOrder, setSortOrder] = useState<'alpha-asc' | 'alpha-desc' | 'score-desc' | 'score-asc'>('alpha-asc');
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedEditPlacement, setSelectedEditPlacement] = useState<any | null>(null);
   const ITEMS_PER_PAGE = 32;
 
   const loadRecap = async () => {
@@ -386,7 +389,7 @@ export default function AdminLaporanPage() {
                   <th className="px-5 py-4">SEKOLAH (40%)</th>
                   <th className="px-5 py-4">DUDI (60%)</th>
                   <th className="px-5 py-4">★ NILAI AKHIR PKL</th>
-                  <th className="px-5 py-4 text-center no-print">DOKUMEN</th>
+                  <th className="px-5 py-4 text-center no-print">AKSI &amp; DOKUMEN</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -471,13 +474,22 @@ export default function AdminLaporanPage() {
                           </div>
                         </td>
                         <td className="px-5 py-4 text-center no-print">
-                          <button
-                            onClick={() => handleDownloadPdf(r.placementId)}
-                            className="p-2 bg-slate-50 hover:bg-teal-50 text-slate-600 hover:text-[#00695C] rounded-xl border border-slate-200 transition cursor-pointer"
-                            title="Unduh Dokumen Laporan / Sertifikat"
-                          >
-                            <Download className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => setSelectedEditPlacement(r)}
+                              className="p-2 bg-teal-50 hover:bg-teal-100 text-[#00695C] rounded-xl border border-teal-200/80 transition cursor-pointer shadow-2xs"
+                              title="Kelola & Sesuaikan Komponen Rubrik Nilai Siswa (Hak Akses Admin)"
+                            >
+                              <SlidersHorizontal className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDownloadPdf(r.placementId)}
+                              className="p-2 bg-slate-50 hover:bg-teal-50 text-slate-600 hover:text-[#00695C] rounded-xl border border-slate-200 transition cursor-pointer shadow-2xs"
+                              title="Unduh Dokumen Laporan / Sertifikat"
+                            >
+                              <Download className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -542,6 +554,23 @@ export default function AdminLaporanPage() {
             )}
           </div>
         </div>
+
+        {/* Modal Kelola & Sesuaikan Rubrik Nilai oleh Admin */}
+        {selectedEditPlacement && (
+          <AdminEditAssessmentModal
+            isOpen={!!selectedEditPlacement}
+            onClose={() => setSelectedEditPlacement(null)}
+            placementId={selectedEditPlacement.placementId}
+            studentName={selectedEditPlacement.studentName}
+            nis={selectedEditPlacement.nis}
+            className={selectedEditPlacement.className}
+            companyName={selectedEditPlacement.companyName}
+            onSuccess={() => {
+              loadRecap();
+              showToast('success', 'Nilai siswa berhasil disesuaikan dan dihitung ulang!', 3500);
+            }}
+          />
+        )}
       </div>
     </DashboardLayout>
   );
