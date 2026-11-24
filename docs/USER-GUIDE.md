@@ -6,7 +6,7 @@ Aplikasi ini menyediakan antarmuka khusus sesuai peran masing-masing:
 ---
 
 ### 1. Peran Super Admin & Admin PKL (Koordinator Sekolah)
-* **Login**: `admin.pkl@smk.sch.id` (Password: `admin123`)
+* **Kredensial Default**: Dibuat melalui seed database lokal (sesuai `backend/prisma/seed.ts`).
 * **Akses & Fitur**:
   1. **Master Data Siswa**: Tambah, edit, cari, dan hapus data siswa SMK.
   2. **Master Guru**: Daftarkan guru pembimbing sekolah yang akan membimbing siswa.
@@ -18,7 +18,7 @@ Aplikasi ini menyediakan antarmuka khusus sesuai peran masing-masing:
 ---
 
 ### 2. Peran Siswa PKL
-* **Login Demo**: `ahmad.fauzi@siswa.smk.sch.id` (Password: `siswa123`)
+* **Kredensial Default**: Dibuat melalui seed database lokal atau ditambahkan oleh Administrator.
 * **Akses & Fitur**:
   1. **Dashboard Siswa**: Melihat informasi DUDI tempat bertugas, nama guru pembimbing, dan mentor.
   2. **Absensi Web**: Klik tombol **Absen Masuk** saat tiba di kantor dan **Absen Pulang** saat selesai bertugas. Tersedia form pengajuan **Izin/Sakit** jika berhalangan hadir.
@@ -27,7 +27,7 @@ Aplikasi ini menyediakan antarmuka khusus sesuai peran masing-masing:
 ---
 
 ### 3. Peran Guru Pembimbing Sekolah
-* **Login Demo**: `budi.santoso@smk.sch.id` (Password: `guru123`)
+* **Kredensial Default**: Dibuat melalui seed database lokal atau ditambahkan oleh Administrator.
 * **Akses & Fitur**:
   1. **Review Jurnal Siswa**: Menyetujui (*Approve*) atau meminta revisi (*Reject with comment*) atas jurnal yang diunggah siswa bimbingannya.
   2. **Monitoring Lapangan**: Catat hasil kunjungan monitoring ke industri, kondisi adaptasi siswa, dan rencana tindak lanjut.
@@ -36,7 +36,7 @@ Aplikasi ini menyediakan antarmuka khusus sesuai peran masing-masing:
 ---
 
 ### 4. Peran Pembimbing Industri (DUDI / Mentor)
-* **Login Demo**: `rian.pratama@telkom.co.id` (Password: `dudi123`)
+* **Kredensial Default**: Dibuat melalui seed database lokal atau didaftarkan pada menu Perusahaan.
 * **Akses & Fitur**:
   1. **Dashboard DUDI**: Melihat daftar siswa yang bertugas di divisinya.
   2. **Validasi Jurnal**: Meninjau pekerjaan harian siswa di kantor.
