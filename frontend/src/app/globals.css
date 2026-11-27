@@ -115,22 +115,45 @@
   }
 
   /* Universal isolated student attendance sheet printing */
-  body.print-attendance-active * {
-    visibility: hidden;
+  body.print-attendance-active {
+    background: #ffffff !important;
   }
-  body.print-attendance-active #attendance-printable-sheet,
-  body.print-attendance-active #attendance-printable-sheet * {
-    visibility: visible;
+  body.print-attendance-active > *:not(.attendance-portal-container) {
+    display: none !important;
+  }
+  body.print-attendance-active .attendance-portal-container {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
   body.print-attendance-active #attendance-printable-sheet {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    border: none;
-    box-shadow: none;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    visibility: visible !important;
+  }
+  body.print-attendance-active #attendance-printable-sheet * {
+    visibility: visible !important;
+  }
+
+  /* Page break helpers for multi-month PKL printing */
+  .page-break-after-always {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+  .page-break-before-always {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+  .page-break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 }
 
