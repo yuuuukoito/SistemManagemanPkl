@@ -25,6 +25,9 @@ import {
   Phone,
   Trash2,
   Plus,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 // Dynamically import MapPicker with SSR disabled for Leaflet compatibility
@@ -82,6 +85,9 @@ export default function AdminPengaturanPage() {
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayScope, setHolidayScope] = useState<'GLOBAL' | 'COMPANY'>('GLOBAL');
   const [savingHoliday, setSavingHoliday] = useState(false);
+  const [syncingNational, setSyncingNational] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
+  const [selectedHolidayInfo, setSelectedHolidayInfo] = useState<string | null>(null);
 
   // Placements / Students for selected company
   const [connectedStudents, setConnectedStudents] = useState<any[]>([]);
@@ -369,6 +375,115 @@ export default function AdminPengaturanPage() {
     }
   };
 
+  const handleSyncNationalHolidays = async () => {
+    setSyncingNational(true);
+    try {
+      const res = await api.post('/holidays/sync-national');
+      if (res.success) {
+        loadHolidays();
+        setFeedback({
+          type: 'success',
+          text: res.message || 'Hari libur nasional berhasil disinkronkan ke kalender!',
+        });
+      } else {
+        setFeedback({
+          type: 'error',
+          text: res.message || 'Gagal menyinkronkan libur nasional.',
+        });
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Terjadi kesalahan saat menyinkronkan libur nasional.',
+      });
+    } finally {
+      setSyncingNational(false);
+      setTimeout(() => setFeedback(null), 4000);
+    }
+  };
+
+  const prevMonth = () => {
+    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
+    setSelectedHolidayInfo(null);
+  };
+
+  const nextMonth = () => {
+    setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
+    setSelectedHolidayInfo(null);
+  };
+
+  const calendarDays = React.useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+
+    const firstDayOfMonth = new Date(year, month, 1);
+    const lastDayOfMonth = new Date(year, month + 1, 0);
+
+    // Monday as index 0:
+    const startDayIndex = (firstDayOfMonth.getDay() + 6) % 7;
+    const totalDays = lastDayOfMonth.getDate();
+
+    const days: Array<{
+      dateStr: string;
+      dayNum: number;
+      isCurrentMonth: boolean;
+      isToday: boolean;
+      isSunday: boolean;
+      isOffDay: boolean;
+      holiday: any | null;
+    }> = [];
+
+    // Leading days from previous month
+    const prevMonthLastDate = new Date(year, month, 0).getDate();
+    for (let i = startDayIndex - 1; i >= 0; i--) {
+      const prevDateNum = prevMonthLastDate - i;
+      const prevDate = new Date(year, month - 1, prevDateNum);
+      const dateStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}-${String(prevDateNum).padStart(2, '0')}`;
+      days.push({
+        dateStr,
+        dayNum: prevDateNum,
+        isCurrentMonth: false,
+        isToday: false,
+        isSunday: prevDate.getDay() === 0,
+        isOffDay: true,
+        holiday: null,
+      });
+    }
+
+    const todayYMD = new Date().toISOString().slice(0, 10);
+
+    // Current month days
+    for (let d = 1; d <= totalDays; d++) {
+      const dateObj = new Date(year, month, d);
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const isToday = dateStr === todayYMD;
+      const isSunday = dateObj.getDay() === 0;
+
+      const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const dayName = dayNames[dateObj.getDay()];
+      const isOffDay = !workDays.includes(dayName);
+
+      // Find matching holiday
+      const matchingHoliday = holidays.find(
+        (h) =>
+          h.date === dateStr &&
+          (h.companyId === null || h.companyId === undefined || h.companyId === selectedCompanyId)
+      );
+
+      days.push({
+        dateStr,
+        dayNum: d,
+        isCurrentMonth: true,
+        isToday,
+        isSunday,
+        isOffDay,
+        holiday: matchingHoliday || null,
+      });
+    }
+
+    return days;
+  }, [calendarMonth, holidays, selectedCompanyId, workDays]);
+
   return (
     <DashboardLayout allowedRoles={['SUPER_ADMIN', 'ADMIN_PKL']}>
       <div className="space-y-6 max-w-7xl mx-auto">
@@ -585,25 +700,136 @@ export default function AdminPengaturanPage() {
 
             {/* Box: Kalender Hari Libur & Tanggal Merah */}
             <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div>
                   <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-[#00695C]" />
+                    <Calendar className="w-4 h-4 text-rose-600" />
                     Kalender Hari Libur &amp; Tanggal Merah
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     Siswa tidak akan dianggap Alpa pada tanggal merah nasional atau saat diliburkan khusus oleh DUDI.
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                  {holidays.length} Hari Libur
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={syncingNational}
+                    onClick={handleSyncNationalHolidays}
+                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 active:scale-95"
+                    title="Tarik seluruh tanggal merah resmi Indonesia secara otomatis (1-Klik)"
+                  >
+                    {syncingNational ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                    )}
+                    Tarik Libur Nasional Otomatis
+                  </button>
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                    {holidays.length} Libur
+                  </span>
+                </div>
+              </div>
+
+              {/* Interactive Visual Mini Calendar with TANGGAL MERAH */}
+              <div className="p-3.5 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                    <span>Kalender ({calendarMonth.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })})</span>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={prevMonth}
+                      className="p-1 hover:bg-slate-200 rounded-lg text-slate-600 transition cursor-pointer"
+                      title="Bulan Sebelumnya"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={nextMonth}
+                      className="p-1 hover:bg-slate-200 rounded-lg text-slate-600 transition cursor-pointer"
+                      title="Bulan Selanjutnya"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Grid 7 days */}
+                <div className="grid grid-cols-7 gap-1 text-center">
+                  {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((dayName, idx) => (
+                    <div
+                      key={dayName}
+                      className={`text-[10px] font-bold py-1 ${
+                        idx === 6 ? 'text-rose-600' : 'text-slate-500'
+                      }`}
+                    >
+                      {dayName}
+                    </div>
+                  ))}
+
+                  {calendarDays.map((d, i) => {
+                    const hasHoliday = !!d.holiday;
+
+                    return (
+                      <div
+                        key={i}
+                        onClick={() => {
+                          if (d.holiday) {
+                            setSelectedHolidayInfo(`${d.dateStr}: ${d.holiday.name} (${d.holiday.companyName || 'Libur Nasional'})`);
+                          } else {
+                            setSelectedHolidayInfo(null);
+                          }
+                        }}
+                        title={d.holiday ? `🔴 ${d.holiday.name} (${d.dateStr})` : d.dateStr}
+                        className={`h-8 flex flex-col items-center justify-center rounded-xl text-xs transition cursor-pointer relative ${
+                          !d.isCurrentMonth
+                            ? 'text-slate-300 opacity-40'
+                            : hasHoliday
+                            ? 'bg-rose-500 text-white font-black shadow-xs ring-2 ring-rose-300'
+                            : d.isToday
+                            ? 'bg-teal-50 text-teal-800 font-black ring-2 ring-teal-500'
+                            : d.isSunday
+                            ? 'text-rose-600 font-bold hover:bg-slate-100'
+                            : d.isOffDay
+                            ? 'text-slate-400 bg-slate-100/50'
+                            : 'text-slate-800 font-semibold hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="leading-none">{d.dayNum}</span>
+                        {hasHoliday && (
+                          <span className="w-1 h-1 bg-white rounded-full mt-0.5"></span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Legend & Selected Info */}
+                <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 font-medium">
+                  <div className="flex items-center gap-3">
+                    <span className="flex items-center gap-1 text-rose-700 font-bold">
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block shadow-2xs"></span> Tanggal Merah (Libur)
+                    </span>
+                    <span className="flex items-center gap-1 text-slate-600">
+                      <span className="w-2.5 h-2.5 rounded-full bg-slate-200 inline-block"></span> Hari Kerja
+                    </span>
+                  </div>
+                  {selectedHolidayInfo && (
+                    <span className="text-rose-800 font-bold bg-rose-100 px-2.5 py-0.5 rounded-lg border border-rose-200 shadow-2xs">
+                      {selectedHolidayInfo}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Form Tambah Hari Libur */}
               <form onSubmit={handleAddHoliday} className="p-3.5 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-2.5">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                  + Tambah Tanggal Libur Baru:
+                  + Tambah Tanggal Libur Baru Manual:
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
@@ -655,7 +881,7 @@ export default function AdminPengaturanPage() {
               </form>
 
               {/* Daftar Hari Libur Terdaftar */}
-              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+              <div className="space-y-1.5 max-h-64 overflow-y-auto">
                 {loadingHolidays ? (
                   <div className="py-6 text-center text-slate-400 text-xs">
                     <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1 text-teal-600" />
@@ -665,7 +891,7 @@ export default function AdminPengaturanPage() {
                   <div className="py-6 text-center text-slate-400 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
                     <p className="text-xs font-bold text-slate-600">Belum ada hari libur yang didaftarkan.</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">
-                      Tambahkan tanggal merah atau libur DUDI di atas agar siswa tidak keliru dianggap Alpa.
+                      Klik tombol <b>Tarik Libur Nasional Otomatis</b> di atas untuk memasukkan seluruh tanggal merah sekaligus.
                     </p>
                   </div>
                 ) : (
@@ -682,20 +908,23 @@ export default function AdminPengaturanPage() {
                     return (
                       <div
                         key={h.id}
-                        className="p-2.5 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2 transition"
+                        className="p-2.5 bg-rose-50/40 hover:bg-rose-50/80 rounded-xl border border-rose-200/80 flex items-center justify-between gap-2 transition"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9px] font-bold text-rose-600 uppercase leading-none">
+                          <div className="w-9 h-9 rounded-xl bg-white border-2 border-rose-300 text-rose-700 flex flex-col items-center justify-center shrink-0 shadow-2xs">
+                            <span className="text-[8px] font-black text-rose-600 uppercase leading-none">
                               {d.toLocaleDateString('id-ID', { month: 'short' })}
                             </span>
-                            <span className="text-xs font-black font-mono leading-none">
+                            <span className="text-xs font-black font-mono leading-tight">
                               {d.getDate()}
                             </span>
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-900 truncate leading-tight">
-                              {h.name}
+                            <p className="text-xs font-bold text-slate-900 truncate leading-tight flex items-center gap-1.5">
+                              <span>{h.name}</span>
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200">
+                                🔴 Merah
+                              </span>
                             </p>
                             <p className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5">
                               <span>{formattedDate}</span>
