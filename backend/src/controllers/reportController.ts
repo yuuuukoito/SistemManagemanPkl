@@ -3,9 +3,13 @@ import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
 import prisma from '../config/prisma.js';
 import { EvaluatorType } from '@prisma/client';
+import { syncAllActiveStudentsAlpa } from './attendanceController.js';
 
 export const getRecapData = async (req: Request, res: Response): Promise<void> => {
   try {
+    // Sinkronisasi otomatis data ALPA terbaru
+    await syncAllActiveStudentsAlpa();
+
     const { periodId } = req.query;
 
     const where: any = {};
@@ -246,6 +250,7 @@ export const generateStudentPdfReport = async (req: Request, res: Response): Pro
  */
 export const exportRecapExcel = async (req: Request, res: Response): Promise<void> => {
   try {
+    await syncAllActiveStudentsAlpa();
     const { periodId } = req.query;
 
     const where: any = {};

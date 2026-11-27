@@ -151,6 +151,152 @@ const notifyAttendanceRecipients = async (
   }
 };
 
+const DAY_MAP_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+/**
+ * Sinkronisasi otomatis status ALPA untuk siswa yang tidak hadir pada hari kerja di masa lalu
+ * Memperhatikan hari kerja DUDI (5 hari / 6 hari) dan hari libur (nasional / khusus DUDI)
+ */
+export const syncStudentAlpa = async (studentId: number): Promise<void> => {
+  try {
+    const placement = await prisma.placement.findFirst({
+      where: {
+        studentId,
+        status: { in: ['BERJALAN', 'DISETUJUI'] },
+      },
+      include: {
+        company: true,
+        period: true,
+      },
+    });
+
+    if (!placement) return;
+
+    // Menentukan tanggal mulai PKL
+    const rawStartDate = placement.startDate || placement.period?.startDate || placement.createdAt;
+    const startYMD = new Date(rawStartDate).toISOString().slice(0, 10);
+    const start = new Date(`${startYMD}T00:00:00.000Z`);
+
+    // Menentukan batas tanggal pengecekan
+    const now = new Date();
+    const checkOutTimeStr = placement.company?.checkOutTime || '16:00';
+    const [coHour, coMin] = checkOutTimeStr.split(':').map(Number);
+    const isPastCheckOut = (now.getHours() > coHour) || (now.getHours() === coHour && now.getMinutes() >= coMin);
+
+    const maxDate = new Date();
+    // Jika belum lewat jam pulang hari ini, batas maksimal pemeriksaan adalah hari kemarin
+    if (!isPastCheckOut) {
+      maxDate.setDate(maxDate.getDate() - 1);
+    }
+    const maxYMD = maxDate.toISOString().slice(0, 10);
+    const end = new Date(`${maxYMD}T00:00:00.000Z`);
+
+    if (start > end) return; // Belum mulai PKL atau tanggal belum lewat
+
+    // Ambil setting hari kerja dan hari libur
+    const settings = await prisma.systemSetting.findMany({
+      where: {
+        key: {
+          in: [
+            `company_${placement.companyId}_workDays`,
+            'workDays',
+            'system_holidays',
+          ],
+        },
+      },
+    });
+
+    let workDays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+    const compWd = settings.find((s) => s.key === `company_${placement.companyId}_workDays`);
+    const globWd = settings.find((s) => s.key === 'workDays');
+    if (compWd?.value) workDays = compWd.value.split(',');
+    else if (globWd?.value) workDays = globWd.value.split(',');
+
+    // Ambil daftar libur nasional / libur khusus DUDI
+    const holSetting = settings.find((s) => s.key === 'system_holidays');
+    const holidayDates = new Set<string>();
+    if (holSetting?.value) {
+      try {
+        const holidays = JSON.parse(holSetting.value);
+        if (Array.isArray(holidays)) {
+          holidays.forEach((h: any) => {
+            if (h.companyId === null || h.companyId === undefined || h.companyId === placement.companyId) {
+              const hDate = String(h.date).slice(0, 10);
+              holidayDates.add(hDate);
+            }
+          });
+        }
+      } catch {}
+    }
+
+    // Ambil seluruh presensi yang sudah ada untuk siswa ini
+    const existing = await prisma.attendance.findMany({
+      where: { studentId },
+      select: { date: true },
+    });
+    const existingDates = new Set<string>();
+    existing.forEach((a) => {
+      const dStr = new Date(a.date).toISOString().slice(0, 10);
+      existingDates.add(dStr);
+    });
+
+    // Loop hari demi hari dari start sampai end
+    const curr = new Date(start.getTime());
+    const toCreate: any[] = [];
+
+    while (curr <= end) {
+      const currYMD = curr.toISOString().slice(0, 10);
+      const dayName = DAY_MAP_ID[curr.getUTCDay()];
+
+      // 1. Lewati jika bukan hari kerja DUDI (misal Sabtu / Minggu)
+      if (workDays.includes(dayName)) {
+        // 2. Lewati jika tanggal merah / hari libur DUDI
+        if (!holidayDates.has(currYMD)) {
+          // 3. Lewati jika siswa sudah ada catatan presensi (Hadir/Terlambat/Izin/Sakit/Alpa)
+          if (!existingDates.has(currYMD)) {
+            toCreate.push({
+              studentId,
+              placementId: placement.id,
+              date: new Date(`${currYMD}T00:00:00.000Z`),
+              status: AttendanceStatus.ALPA,
+              notes: 'Tanpa Keterangan (Alpa Otomatis)',
+            });
+            existingDates.add(currYMD);
+          }
+        }
+      }
+
+      // Maju 1 hari
+      curr.setUTCDate(curr.getUTCDate() + 1);
+    }
+
+    if (toCreate.length > 0) {
+      for (const item of toCreate) {
+        await prisma.attendance.create({ data: item });
+      }
+    }
+  } catch (err) {
+    console.error('Error syncing student alpa:', err);
+  }
+};
+
+export const syncAllActiveStudentsAlpa = async (): Promise<void> => {
+  try {
+    const placements = await prisma.placement.findMany({
+      where: {
+        status: { in: ['BERJALAN', 'DISETUJUI'] },
+      },
+      select: { studentId: true },
+    });
+
+    for (const p of placements) {
+      await syncStudentAlpa(p.studentId);
+    }
+  } catch (err) {
+    console.error('Error syncing all students alpa:', err);
+  }
+};
+
 // Helper function to reliably fetch today's attendance record for a student
 const getTodayAttendanceRecord = async (studentId: number) => {
   const { dateStr, dateObj, nextDate } = getTodayDateObj();
@@ -187,6 +333,9 @@ export const getTodayAttendance = async (req: AuthRequest, res: Response): Promi
       res.status(400).json({ success: false, message: 'Hanya siswa yang dapat mengakses kehadiran pribadi.' });
       return;
     }
+
+    // Auto-sync ALPA jika ada hari kerja di masa lalu yang terlewat
+    await syncStudentAlpa(req.user.studentId);
 
     const attendance = await getTodayAttendanceRecord(req.user.studentId);
     const placement = await getStudentPlacement(req.user.studentId);
@@ -613,6 +762,15 @@ export const submitLeave = async (req: AuthRequest, res: Response): Promise<void
 export const getAttendanceList = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { studentId, placementId, startDate, endDate, status } = req.query;
+
+    // Auto-sync ALPA cerdas sebelum menampilkan list presensi
+    if (studentId) {
+      await syncStudentAlpa(Number(studentId));
+    } else if (req.user?.role === 'STUDENT' && req.user.studentId) {
+      await syncStudentAlpa(req.user.studentId);
+    } else if (req.user?.role === 'SUPER_ADMIN' || req.user?.role === 'ADMIN_PKL') {
+      await syncAllActiveStudentsAlpa();
+    }
 
     const where: any = {};
 

@@ -23,6 +23,8 @@ import {
   Calendar,
   Sliders,
   Phone,
+  Trash2,
+  Plus,
 } from 'lucide-react';
 
 // Dynamically import MapPicker with SSR disabled for Leaflet compatibility
@@ -72,6 +74,14 @@ export default function AdminPengaturanPage() {
   const [requireSelfie, setRequireSelfie] = useState(true);
   const [workDays, setWorkDays] = useState<string[]>(['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat']);
   const [adminPhone, setAdminPhone] = useState(user?.phone || '081392950231');
+
+  // Holidays states
+  const [holidays, setHolidays] = useState<any[]>([]);
+  const [loadingHolidays, setLoadingHolidays] = useState(false);
+  const [holidayName, setHolidayName] = useState('');
+  const [holidayDate, setHolidayDate] = useState('');
+  const [holidayScope, setHolidayScope] = useState<'GLOBAL' | 'COMPANY'>('GLOBAL');
+  const [savingHoliday, setSavingHoliday] = useState(false);
 
   // Placements / Students for selected company
   const [connectedStudents, setConnectedStudents] = useState<any[]>([]);
@@ -282,6 +292,80 @@ export default function AdminPengaturanPage() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const loadHolidays = async () => {
+    setLoadingHolidays(true);
+    try {
+      const res = await api.get('/holidays');
+      if (res.success && Array.isArray(res.data)) {
+        setHolidays(res.data);
+      }
+    } catch (err) {
+      console.error('Failed to load holidays:', err);
+    } finally {
+      setLoadingHolidays(false);
+    }
+  };
+
+  useEffect(() => {
+    loadHolidays();
+  }, []);
+
+  const handleAddHoliday = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!holidayName.trim() || !holidayDate) return;
+    setSavingHoliday(true);
+    try {
+      const res = await api.post('/holidays', {
+        name: holidayName.trim(),
+        date: holidayDate,
+        companyId: holidayScope === 'COMPANY' ? selectedCompanyId : null,
+      });
+      if (res.success) {
+        setHolidayName('');
+        setHolidayDate('');
+        loadHolidays();
+        setFeedback({
+          type: 'success',
+          text: `Hari libur "${holidayName.trim()}" berhasil ditambahkan ke kalender!`,
+        });
+      } else {
+        setFeedback({
+          type: 'error',
+          text: res.message || 'Gagal menambahkan hari libur.',
+        });
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Terjadi kesalahan saat menambah hari libur.',
+      });
+    } finally {
+      setSavingHoliday(false);
+      setTimeout(() => setFeedback(null), 4000);
+    }
+  };
+
+  const handleDeleteHoliday = async (id: string, name: string) => {
+    if (!confirm(`Hapus hari libur "${name}" dari kalender?`)) return;
+    try {
+      const res = await api.delete(`/holidays/${id}`);
+      if (res.success) {
+        loadHolidays();
+        setFeedback({
+          type: 'success',
+          text: 'Hari libur berhasil dihapus dari kalender.',
+        });
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err.message || 'Gagal menghapus hari libur.',
+      });
+    } finally {
+      setTimeout(() => setFeedback(null), 3000);
     }
   };
 
@@ -496,6 +580,151 @@ export default function AdminPengaturanPage() {
                     </span>
                   </div>
                 </label>
+              </div>
+            </div>
+
+            {/* Box: Kalender Hari Libur & Tanggal Merah */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-[#00695C]" />
+                    Kalender Hari Libur &amp; Tanggal Merah
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Siswa tidak akan dianggap Alpa pada tanggal merah nasional atau saat diliburkan khusus oleh DUDI.
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                  {holidays.length} Hari Libur
+                </span>
+              </div>
+
+              {/* Form Tambah Hari Libur */}
+              <form onSubmit={handleAddHoliday} className="p-3.5 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                  + Tambah Tanggal Libur Baru:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-600 block mb-0.5">Tanggal Libur</label>
+                    <input
+                      type="date"
+                      required
+                      value={holidayDate}
+                      onChange={(e) => setHolidayDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-600 block mb-0.5">Cakupan Libur</label>
+                    <select
+                      value={holidayScope}
+                      onChange={(e) => setHolidayScope(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 cursor-pointer"
+                    >
+                      <option value="GLOBAL">Semua DUDI (Libur Nasional / Sekolah)</option>
+                      {selectedCompany && (
+                        <option value="COMPANY">Khusus {selectedCompany.name}</option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-slate-600 block mb-0.5">Keterangan / Alasan Libur</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={holidayName}
+                      onChange={(e) => setHolidayName(e.target.value)}
+                      placeholder="mis: HUT Kemerdekaan RI, Cuti Bersama, Maintenance Kantor..."
+                      className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-teal-600 font-medium"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingHoliday || !holidayName.trim() || !holidayDate}
+                      className="px-3.5 py-1.5 bg-[#00695C] hover:bg-[#004D40] text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      {savingHoliday ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                      Simpan
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Daftar Hari Libur Terdaftar */}
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {loadingHolidays ? (
+                  <div className="py-6 text-center text-slate-400 text-xs">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1 text-teal-600" />
+                    Memuat kalender libur...
+                  </div>
+                ) : holidays.length === 0 ? (
+                  <div className="py-6 text-center text-slate-400 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                    <p className="text-xs font-bold text-slate-600">Belum ada hari libur yang didaftarkan.</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      Tambahkan tanggal merah atau libur DUDI di atas agar siswa tidak keliru dianggap Alpa.
+                    </p>
+                  </div>
+                ) : (
+                  holidays.map((h) => {
+                    const d = new Date(h.date);
+                    const formattedDate = d.toLocaleDateString('id-ID', {
+                      weekday: 'short',
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    });
+                    const isGlobal = h.companyId === null || h.companyId === undefined;
+
+                    return (
+                      <div
+                        key={h.id}
+                        className="p-2.5 bg-slate-50 hover:bg-slate-100/80 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2 transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[9px] font-bold text-rose-600 uppercase leading-none">
+                              {d.toLocaleDateString('id-ID', { month: 'short' })}
+                            </span>
+                            <span className="text-xs font-black font-mono leading-none">
+                              {d.getDate()}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate leading-tight">
+                              {h.name}
+                            </p>
+                            <p className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                              <span>{formattedDate}</span>
+                              <span>•</span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                                  isGlobal
+                                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                }`}
+                              >
+                                {isGlobal ? 'Libur Nasional' : h.companyName || 'Khusus DUDI'}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteHoliday(h.id, h.name)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer shrink-0"
+                          title="Hapus Hari Libur Ini"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 
