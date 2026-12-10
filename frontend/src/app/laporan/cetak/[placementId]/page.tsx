@@ -78,7 +78,7 @@ export default function CetakLaporanPage({ params }: { params: Promise<{ placeme
       </div>
 
       {/* Official A4 Printable Sheet */}
-      <div className="w-full max-w-4xl bg-white p-8 sm:p-12 rounded-2xl shadow-lg border border-slate-200 print:shadow-none print:border-none print:p-0 text-slate-900 leading-relaxed font-serif">
+      <div className="print-paper w-full max-w-4xl bg-white p-8 sm:p-12 rounded-2xl shadow-lg border border-slate-200 print:shadow-none print:border-none print:p-0 text-slate-900 leading-relaxed font-serif">
         {/* Kop Surat Resmi Sekolah */}
         <div className="border-b-2 border-slate-900 pb-4 text-center">
           <h2 className="text-xs font-bold uppercase tracking-wider font-sans text-slate-600">

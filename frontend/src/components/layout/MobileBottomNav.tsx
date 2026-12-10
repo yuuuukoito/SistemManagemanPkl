@@ -50,7 +50,7 @@ export const MobileBottomNav: React.FC = () => {
   }
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[4.25rem] bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-1.5 flex items-center justify-around z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[4.25rem] bg-white/95 dark:bg-[#0d1917]/95 backdrop-blur-md border-t border-slate-200/90 dark:border-teal-900/40 px-1.5 flex items-center justify-around z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
       {items.map((item) => {
         const Icon = item.icon;
         const isActive =
@@ -71,8 +71,8 @@ export const MobileBottomNav: React.FC = () => {
             <div
               className={`flex items-center justify-center transition-all duration-300 ease-out ${
                 isActive
-                  ? 'w-11 h-11 rounded-full bg-gradient-to-tr from-[#00695C] to-[#00897B] text-white shadow-lg shadow-teal-900/35 -translate-y-3.5 scale-105 border-2 border-white'
-                  : 'w-9 h-9 rounded-xl text-slate-400 group-hover:text-slate-600'
+                  ? 'w-11 h-11 rounded-full bg-gradient-to-tr from-[#00695C] to-[#00897B] text-white shadow-lg shadow-teal-900/35 -translate-y-3.5 scale-105 border-2 border-white dark:border-[#0d1917]'
+                  : 'w-9 h-9 rounded-xl text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200'
               }`}
             >
               <Icon
@@ -88,8 +88,8 @@ export const MobileBottomNav: React.FC = () => {
             <span
               className={`text-[10px] tracking-tight transition-all duration-200 ${
                 isActive
-                  ? 'font-bold text-[#00695C] -mt-2.5 scale-105'
-                  : 'font-medium text-slate-400 group-hover:text-slate-600 mt-0.5'
+                  ? 'font-bold text-[#00695C] dark:text-teal-400 -mt-2.5 scale-105'
+                  : 'font-medium text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 mt-0.5'
               }`}
             >
               {item.label}

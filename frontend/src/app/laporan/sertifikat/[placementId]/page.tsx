@@ -64,7 +64,7 @@ export default function SertifikatPklPage({ params }: { params: Promise<{ placem
       </div>
 
       {/* Certificate Sheet (Landscape Aspect Ratio) */}
-      <div className="w-full max-w-5xl bg-[#fffdfa] border-[12px] border-double border-amber-700/80 rounded-2xl shadow-2xl p-8 sm:p-14 relative overflow-hidden print:shadow-none print:border-8 text-slate-900 leading-relaxed font-serif">
+      <div className="print-paper w-full max-w-5xl bg-[#fffdfa] border-[12px] border-double border-amber-700/80 rounded-2xl shadow-2xl p-8 sm:p-14 relative overflow-hidden print:shadow-none print:border-8 text-slate-900 leading-relaxed font-serif">
         {/* Background watermark seal */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03]">
           <Award className="w-[500px] h-[500px] text-amber-900" />

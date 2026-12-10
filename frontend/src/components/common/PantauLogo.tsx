@@ -44,11 +44,11 @@ export const PantauLogo: React.FC<PantauLogoProps> = ({
 
       {showText && (
         <div className="leading-tight">
-          <div className={`${titleSizeClasses} tracking-tight ${theme === 'dark' ? 'text-white' : 'text-slate-800'}`}>
-            Pantau<span className="text-teal-600 font-extrabold">PKL</span>
+          <div className={`${titleSizeClasses} tracking-tight ${theme === 'dark' ? 'text-white' : 'text-slate-800 dark:text-slate-100'}`}>
+            Pantau<span className="text-teal-600 dark:text-teal-400 font-extrabold">PKL</span>
           </div>
           {subtitle && (
-            <p className={`text-[10px] sm:text-[11px] font-medium tracking-tight ${theme === 'dark' ? 'text-teal-200/80' : 'text-slate-500'}`}>
+            <p className={`text-[10px] sm:text-[11px] font-medium tracking-tight ${theme === 'dark' ? 'text-teal-200/80' : 'text-slate-500 dark:text-slate-400'}`}>
               {subtitle}
             </p>
           )}

@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/authContext';
 import { useToast } from '@/lib/toastContext';
 import { api } from '@/lib/api';
 import { PantauLogo } from '@/components/common/PantauLogo';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { LogOut, Bell, CheckCheck, X, Trash2, Menu, BellRing, AlertTriangle } from 'lucide-react';
 import {
   initSystemNotifications,
@@ -316,13 +317,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
   };
 
   return (
-    <header className="h-16 shrink-0 flex items-center justify-between px-3 sm:px-6 bg-white border-b border-slate-200/90 relative z-40 transition-all shadow-xs">
+    <header className="h-16 shrink-0 flex items-center justify-between px-3 sm:px-6 bg-white dark:bg-[#0d1917] border-b border-slate-200/90 dark:border-teal-900/40 relative z-40 transition-colors shadow-xs">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-2">
         {onToggleSidebar && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="p-2 -ml-1 text-slate-600 hover:text-teal-700 hover:bg-slate-100 rounded-xl transition md:hidden cursor-pointer shrink-0"
+            className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition md:hidden cursor-pointer shrink-0"
             title={isMobileSidebarOpen ? 'Tutup Menu' : 'Buka Menu'}
           >
             {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -333,22 +334,25 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
             <PantauLogo size="sm" showText={false} />
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-slate-900 text-xs sm:text-sm tracking-tight leading-tight truncate">
+            <h1 className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm tracking-tight leading-tight truncate">
               <span className="sm:hidden">PantauPKL</span>
               <span className="hidden sm:inline">Sistem Manajemen PKL</span>
             </h1>
-            <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium hidden sm:block truncate">
+            <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:block truncate">
               SMK Digital Platform • Dashboard Pusat 2026
             </p>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-4 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* Role pill badge (matching PDF top bar) */}
         <div className="hidden sm:flex items-center gap-2">
           {getRoleBadge(user?.role)}
         </div>
+
+        {/* Theme Switcher (Light / Dark Mode) */}
+        <ThemeToggle variant="navbar" />
 
         {/* Notification Bell Dropdown */}
         <div className="relative" ref={notifRef}>
@@ -359,8 +363,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
             aria-label="Buka notifikasi"
             className={`relative p-2.5 rounded-xl transition cursor-pointer flex items-center justify-center ${
               showNotifDropdown
-                ? 'bg-teal-50 text-[#00695C] ring-2 ring-teal-500/20'
-                : 'text-slate-600 hover:text-[#00695C] hover:bg-teal-50/70'
+                ? 'bg-teal-50 dark:bg-teal-950/60 text-[#00695C] dark:text-teal-300 ring-2 ring-teal-500/20'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#00695C] dark:hover:text-teal-300 hover:bg-teal-50/70 dark:hover:bg-slate-800'
             }`}
           >
             <Bell className="w-5 h-5" />
@@ -372,10 +376,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
           </button>
 
           {showNotifDropdown && (
-            <div className="fixed inset-x-3 top-18 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[420px] bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col max-h-[85vh] sm:max-h-[580px] overflow-hidden">
-              <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 shrink-0">
+            <div className="fixed inset-x-3 top-18 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[420px] bg-white dark:bg-[#111e1c] rounded-2xl border border-slate-200 dark:border-teal-900/50 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col max-h-[85vh] sm:max-h-[580px] overflow-hidden">
+              <div className="p-3.5 border-b border-slate-100 dark:border-teal-900/40 flex items-center justify-between bg-slate-50/90 dark:bg-[#152421] shrink-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-sm text-slate-800">Notifikasi</span>
+                  <span className="font-bold text-sm text-slate-800 dark:text-slate-100">Notifikasi</span>
                   {unreadCount > 0 ? (
                     <span className="px-2 py-0.5 bg-teal-100 text-[#00695C] text-[10px] font-bold rounded-full">
                       {unreadCount} Baru
@@ -538,7 +542,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
         </div>
 
         {/* User Profile Pill & Logout (matching PDF Page 29 top right) */}
-        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200 dark:border-teal-900/40">
           <Link
             href="/profil"
             title="Buka Pengaturan Profil"
@@ -548,15 +552,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isMobileSidebar
               {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
             </div>
             <div className="text-left hidden lg:block leading-tight">
-              <p className="text-xs font-bold text-slate-800">{user?.name || 'Pengguna'}</p>
-              <p className="text-[10px] text-slate-500 truncate max-w-[150px]">@{user?.username || 'user'}</p>
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">{user?.name || 'Pengguna'}</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[150px]">@{user?.username || 'user'}</p>
             </div>
           </Link>
 
           <button
             onClick={logout}
             title="Keluar dari Akun"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-rose-700 bg-slate-50 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer ml-1"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-rose-700 dark:hover:text-rose-300 bg-slate-50 dark:bg-[#162623] hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors border border-slate-200 dark:border-teal-900/50 cursor-pointer ml-1"
           >
             <LogOut className="w-3.5 h-3.5 text-rose-500" />
             <span className="hidden sm:inline">Keluar</span>

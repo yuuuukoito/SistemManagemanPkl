@@ -1,6 +1,7 @@
 import './globals.css';
 import { AuthProvider } from '@/lib/authContext';
 import { ToastProvider } from '@/lib/toastContext';
+import { ThemeProvider } from '@/lib/themeContext';
 
 export const metadata = {
   title: 'Sistem Manajemen PKL Siswa - SMK RPL Digital Platform',
@@ -12,6 +13,21 @@ export const metadata = {
   },
 };
 
+const themeInitScript = `
+  (function() {
+    try {
+      var saved = localStorage.getItem('pantau_theme');
+      if (saved === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.documentElement.style.colorScheme = 'dark';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.style.colorScheme = 'light';
+      }
+    } catch (e) {}
+  })();
+`;
+
 export default function RootLayout({
   children,
 }: {
@@ -19,10 +35,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id" suppressHydrationWarning>
-      <body className="min-h-screen bg-slate-50 antialiased font-sans" suppressHydrationWarning>
-        <AuthProvider>
-          <ToastProvider>{children}</ToastProvider>
-        </AuthProvider>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen bg-slate-50 dark:bg-[#091210] antialiased font-sans transition-colors duration-200" suppressHydrationWarning>
+        <ThemeProvider>
+          <AuthProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

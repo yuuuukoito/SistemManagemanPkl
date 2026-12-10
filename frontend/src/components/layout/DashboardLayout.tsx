@@ -59,7 +59,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, allo
   const isSuperAdminOrAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN_PKL';
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#F4F8F6] text-slate-900 overflow-hidden print:h-auto print:bg-white print:overflow-visible">
+    <div className="h-screen w-full flex flex-col bg-[#F4F8F6] dark:bg-[#091210] text-slate-900 dark:text-slate-100 overflow-hidden print:h-auto print:bg-white print:text-slate-900 print:overflow-visible transition-colors duration-200">
       <div className="no-print">
         <Navbar
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
